@@ -1,0 +1,144 @@
+--- a/lib/live-market-feed.js
++++ b/lib/live-market-feed.js
+@@ -205,7 +205,7 @@
+ 
+ function canUseTwelveDataCredit(opts) {
+   const o = opts || {};
+-  if (o.skipTwelveData || o.autoScan) return false;
++  if (o.skipTwelveData || (o.autoScan && !o.allowTwelveDataAutoScan)) return false;
+   const now = Date.now();
+   if (now < creditState.blockedUntil) return false;
+   resetCreditDayIfNeeded();
+@@ -393,8 +393,9 @@
+     if (yq) { recordFreeFeedCall(); return yq; }
+   } catch (_) {}
+ 
+-  // 2. Strictly rate-guarded Twelve Data emergency fallback (never used on autoScan)
+-  if (!opts.skipTwelveData && !opts.autoScan && canUseTwelveDataCredit(opts)) {
++  // 2. Rate-guarded Twelve Data fallback. Auto-scans may use it only when
++  // explicitly opted in by the scanner, and remain subject to the same caps.
++  if (!opts.skipTwelveData && canUseTwelveDataCredit(opts)) {
+     try {
+       const td = await fetchTwelveDataQuote(pair, opts.overrideKey, opts);
+       if (td) return td;
+@@ -564,22 +565,29 @@
+       if (bc) { recordFreeFeedCall(); return bc; }
+     } catch (_) {}
+   }
++  let publicFeedError = null;
+   try {
+     const yc = await fetchYahooCandles(pair, tfKey, limit);
+     if (yc) { recordFreeFeedCall(); return yc; }
+   } catch (yahooErr) {
+-    if (!opts.autoScan) {
+-      const fcs = await fetchFcsCandles(pair, tfKey).catch(function () { return null; });
+-      if (fcs) return fcs;
+-      if (!opts.skipTwelveData && canUseTwelveDataCredit(opts)) {
+-        try {
+-          const tdCandles = await fetchTwelveDataCandles(pair, tfKey, limit, opts.overrideKey, opts);
+-          if (tdCandles) return tdCandles;
+-        } catch (_) {}
+-      }
++    publicFeedError = yahooErr;
++  }
++
++  // FCS is a no-credit fallback and is safe for automatic scans too.
++  const fcs = await fetchFcsCandles(pair, tfKey).catch(function () { return null; });
++  if (fcs) return fcs;
++
++  // Twelve Data is the final fallback. The auto-scanner must explicitly opt in;
++  // the shared minute/day caps and circuit breaker still apply.
++  if (!opts.skipTwelveData && canUseTwelveDataCredit(opts)) {
++    try {
++      const tdCandles = await fetchTwelveDataCandles(pair, tfKey, limit, opts.overrideKey, opts);
++      if (tdCandles) return tdCandles;
++    } catch (tdErr) {
++      if (!publicFeedError) publicFeedError = tdErr;
+     }
+-    throw yahooErr;
+   }
++  throw publicFeedError || new Error("No supported market-data provider returned candles for " + pair);
+ }
+ 
+ async function getUsdNgnRate() {
+--- a/lib/auto-scanner.js
++++ b/lib/auto-scanner.js
+@@ -123,7 +123,7 @@
+ async function confirmLazyHtfDirection(pair, primaryTf) {
+   const htf = primaryTf === "240" ? "1day" : (primaryTf === "60" ? "240" : "60");
+   try {
+-    const feed = await getLiveCandles(pair, htf, 90, { skipTwelveData: true, autoScan: true });
++    const feed = await getLiveCandles(pair, htf, 90, { autoScan: true, allowTwelveDataAutoScan: true });
+     const closes = (feed && Array.isArray(feed.values) ? feed.values : [])
+       .map(function (c) { return Number(c.close); })
+       .filter(function (v) { return Number.isFinite(v) && v > 0; });
+@@ -190,8 +190,8 @@
+     return closedSnapshot;
+   }
+ 
+-  // Strictly pass skipTwelveData: true and autoScan: true => ZERO API credits consumed
+-  const candleData = await getLiveCandles(pair, tfKey, 120, { skipTwelveData: true, autoScan: true });
++  // Prefer free feeds; allow Twelve Data only as a capped final fallback.
++  const candleData = await getLiveCandles(pair, tfKey, 120, { autoScan: true, allowTwelveDataAutoScan: true });
+   const closed = parseClosedCandles(candleData && candleData.values, tfKey);
+   const minBars = tfKey === "5" ? 35 : 60;
+   if (closed.length < minBars) {
+@@ -227,7 +227,7 @@
+       tp1 = null;
+       tp2 = null;
+     } else {
+-      const liveQuote = await getLiveQuote(pair, { skipTwelveData: true, autoScan: true }).catch(function () { return null; });
++      const liveQuote = await getLiveQuote(pair, { autoScan: true, allowTwelveDataAutoScan: true }).catch(function () { return null; });
+       if (liveQuote && Number.isFinite(Number(liveQuote.price)) && entry !== null && sl !== null && tp1 !== null) {
+         const shift = Number(liveQuote.price) - entry;
+         entry = Number(Number(liveQuote.price).toFixed(dp));
+--- a/api/cron-scan.js
++++ b/api/cron-scan.js
+@@ -581,7 +581,7 @@
+       throw new Error(data.error || "Live market-data failover unavailable for " + frame.label);
+     }
+   } else {
+-    data = await getLiveCandles(pair, frame.key, 90, { skipTwelveData: true, autoScan: true });
++    data = await getLiveCandles(pair, frame.key, 90, { autoScan: true, allowTwelveDataAutoScan: true });
+     if (!data || !Array.isArray(data.values)) {
+       throw new Error("No " + frame.label + " candles");
+     }
+--- a/navigation.js
++++ b/navigation.js
+@@ -2,10 +2,8 @@
+   if(document.getElementById('dagboSideMenu')) return;
+   var items=[
+     ['⌂','Home','index.html'],['↗','Signals','signals.html'],['⌁','Chart','chart.html'],
+-    ['▤','Market News','news.html'],['◈','BOSS1','boss1.html'],['✳','AI Commander','ai.html'],
+-    ['▧','Journal','journal.html'],['◎','Trader Score','trader-score.html'],
+-    ['⌘','Strategy Lab','strategy-lab.html'],['◈','Trading Profiles','strategy-profiles.html'],['▣','Learn with Examples','learn.html'],['◉','Opportunity Intelligence','signal-insights.html'],
+-    ['⚙','Settings','settings.html']
++    ['▤','Market News','news.html'],['✳','AI Commander','ai.html'],
++    ['▧','Journal','journal.html'],['⚙','Settings','settings.html']
+   ];
+   var style=document.createElement('style');
+   style.textContent=`
+--- a/signals.html
++++ b/signals.html
+@@ -35,21 +35,6 @@
+   <h1 class="dg-title">Signal Board</h1>
+   <p class="dg-subtitle">Profile-driven market analysis. Each trading style has its own timeframe and detector mix.</p>
+ 
+-  <a class="dg-row dg-row--link dg-card" href="strategy-profiles.html" style="margin-top:16px;border-radius:16px">
+-    <span class="dg-row__icon dg-row__icon--amber">◈</span>
+-    <span class="dg-row__body"><span class="dg-row__title">Trading Profiles</span><span class="dg-row__sub">Separate playbooks for Scalping, Day, Swing, Position and News trading</span></span>
+-  </a>
+-
+-  <a class="dg-row dg-row--link dg-card" href="higher-timeframe-hedging.html" style="margin-top:16px;border-radius:16px">
+-    <span class="dg-row__icon dg-row__icon--amber">◈</span>
+-    <span class="dg-row__body"><span class="dg-row__title">H4 & Smart Hedging</span><span class="dg-row__sub">Independent 4H higher-timeframe setups and correlation-based hedge basket analysis</span></span>
+-  </a>
+-
+-  <a class="dg-row dg-row--link dg-card" href="signal-insights.html" style="margin-top:16px;border-radius:16px">
+-    <span class="dg-row__icon dg-row__icon--amber">◈</span>
+-    <span class="dg-row__body"><span class="dg-row__title">Opportunity & Trend Intelligence</span><span class="dg-row__sub">Open Best Opportunity Finder and Trend Agreement Monitor</span></span>
+-  </a>
+-
+   <a class="dg-row dg-row--link dg-card" href="alerts.html" style="margin-bottom:14px;border-radius:16px">
+     <span class="dg-row__icon dg-row__icon--amber">🔔</span>
+     <span class="dg-row__body"><span class="dg-row__title">Smart Alert Centre</span><span class="dg-row__sub">Custom price alerts, tracked outcomes &amp; signal history</span></span>
