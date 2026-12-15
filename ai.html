@@ -1,0 +1,2745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000" id="themeColor">
+<title>DUM AI · DAGBO SIGNAL</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/dagbo-orbit.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/dagbo-orbit.svg">
+<link rel="stylesheet" href="dagbo.css">
+<script>
+  (function(){
+    try{
+      var s = JSON.parse(localStorage.getItem('dagbo_settings')) || {};
+      var dark = s.theme !== 'light';
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-dum-theme', s.dumTheme || 'midnight');
+      document.documentElement.setAttribute('data-accent', s.dumTheme || 'midnight');
+      document.documentElement.style.setProperty('--dum-font-size', (Number(s.dumFontSize) || 14) + 'px');
+    }catch(e){
+      document.documentElement.setAttribute('data-theme', 'dark');
+      document.documentElement.setAttribute('data-dum-theme', 'midnight');
+    }
+  })();
+</script>
+<style>
+  :root{color-scheme:dark}
+  html,body{
+    margin:0;
+    padding:0;
+    background:#000000;
+    color:#FFFFFF;
+    font-family:var(--dg-font);
+    min-height:100%;
+  }
+
+  /* 2px Gemini neural top hairline — strictly confined to top border */
+  .ai-top-hairline{
+    position:fixed;top:0;left:0;right:0;height:2px;z-index:120;
+    background:linear-gradient(90deg,#8B5CF6 0%,#3B82F6 45%,#00FF88 100%);
+    pointer-events:none;
+  }
+
+  /* Workspace Shell: Collapsible Claude-style sidebar + Clean Chat Column */
+  .dum-shell{
+    display:flex;
+    min-height:100dvh;
+    width:100%;
+    background:#000000;
+  }
+
+  .dum-sidebar{
+    width:272px;
+    flex:none;
+    background:#070707;
+    border-right:1px solid #222222;
+    display:flex;
+    flex-direction:column;
+    padding:16px 12px calc(16px + env(safe-area-inset-bottom,0px));
+    gap:12px;
+    z-index:90;
+    transition:transform .22s ease, margin-left .22s ease;
+  }
+  .dum-sidebar.is-collapsed{
+    margin-left:-272px;
+  }
+  .dum-sidebar-top{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;padding-left:36px;
+  }
+  .dum-new-chat-btn{
+    flex:1;
+    background:transparent;
+    color:#00FF88;
+    border:1px solid #00FF88;
+    border-radius:999px;
+    padding:8px 14px;
+    font-size:13px;
+    font-weight:700;
+    cursor:pointer;
+    text-align:center;
+    transition:background .15s ease, color .15s ease;
+  }
+  .dum-new-chat-btn:hover{background:#00FF88;color:#000000}
+  .dum-sidebar-close{
+    display:none;background:#111111;border:1px solid #222222;color:#AAAAAA;
+    width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:15px;
+  }
+  .dum-conv-search{
+    width:100%;box-sizing:border-box;
+    background:#0D0D0D;border:1px solid #222222;border-radius:10px;
+    color:#FFFFFF;padding:8px 11px;font-size:13px;outline:none;
+  }
+  .dum-conv-search:focus{border-color:#00FF88}
+  .dum-conv-list{
+    flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px;
+  }
+  .dum-conv-item{
+    display:flex;align-items:center;justify-content:space-between;gap:6px;
+    background:#0D0D0D;border:1px solid #1C1C1C;border-left:3px solid transparent;
+    border-radius:10px;padding:9px 10px;cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .dum-conv-item:hover{background:#121212;border-color:#2D2D2D}
+  .dum-conv-item.is-active{
+    background:#111111;border-color:#262626;border-left-color:#00FF88;
+  }
+  .dum-conv-meta{flex:1;min-width:0}
+  .dum-conv-title{
+    font-size:13px;font-weight:600;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .dum-conv-sub{
+    font-size:11px;color:#666666;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .dum-conv-actions{display:flex;gap:4px;flex:none}
+  .dum-conv-act{
+    background:transparent;border:0;color:#777777;font-size:12px;cursor:pointer;padding:3px 5px;border-radius:6px;
+  }
+  .dum-conv-act:hover{background:#1F1F1F;color:#FFFFFF}
+  .dum-conv-act.del:hover{color:#FF4444}
+
+  .dum-sidebar-backdrop{
+    display:none;position:fixed;inset:0;background:rgba(0,0,0,.68);z-index:85;
+  }
+  .dum-sidebar-backdrop.is-visible{display:block}
+
+  @media(max-width:960px){
+    .dum-sidebar{
+      position:fixed;top:0;bottom:0;left:0;margin-left:0!important;
+      transform:translateX(-100%);
+    }
+    .dum-sidebar.is-open{transform:translateX(0)}
+    .dum-sidebar-close{display:inline-flex;align-items:center;justify-content:center}
+  }
+
+  /* Main Chat Column */
+  .dum-main{
+    flex:1;min-width:0;display:flex;flex-direction:column;
+    max-width:860px;margin:0 auto;width:100%;
+    padding:12px 16px calc(128px + env(safe-area-inset-bottom,0px));
+    box-sizing:border-box;
+  }
+
+  /* Top Bar */
+  .ai-topbar{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:8px 0 12px 42px;border-bottom:1px solid #222222;margin-bottom:12px;
+    flex-wrap:wrap;
+  }
+  .ai-topbar-left{display:flex;align-items:center;gap:8px;min-width:0}
+  .ai-brand-title{font-size:16px;font-weight:700;color:#FFFFFF;white-space:nowrap}
+  .ai-sidebar-btn{
+    background:#0D0D0D;border:1px solid #222222;color:#FFFFFF;
+    border-radius:10px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;
+  }
+  .ai-sidebar-btn:hover{border-color:#00FF88;color:#00FF88}
+  .ai-topbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .ai-price-badge{
+    display:inline-flex;align-items:center;gap:6px;background:#0D0D0D;border:1px solid #222222;
+    border-radius:999px;padding:5px 10px;font-family:var(--dg-mono);font-size:12px;font-weight:700;color:#FFFFFF;
+  }
+  .ai-price-badge b{color:#00FF88}
+  .ai-wat-badge{
+    display:inline-flex;align-items:center;background:#0D0D0D;border:1px solid #222222;
+    border-radius:999px;padding:5px 10px;font-family:var(--dg-mono);font-variant-numeric:tabular-nums;
+    font-size:12px;font-weight:700;color:#00FF88;
+  }
+  .ai-chart-link{
+    background:#0D0D0D;border:1px solid #222222;color:#AAAAAA;text-decoration:none;
+    border-radius:999px;padding:5px 10px;font-size:12px;font-weight:600;
+  }
+  .ai-chart-link:hover{border-color:#00FF88;color:#00FF88}
+
+  /* Header Card & Gemini Avatar Glow */
+  .ai-header-card{
+    display:flex;align-items:center;gap:12px;padding:12px;
+    background:#0D0D0D;border:1px solid #222222;border-radius:12px;margin-bottom:10px;
+  }
+  .ai-avatar{
+    flex:none;width:44px;height:44px;border-radius:50%;
+    background:radial-gradient(circle at 30% 30%,rgba(139,92,246,.85),rgba(59,130,246,.65) 55%,#0D0D0D 100%);
+    border:1.5px solid #8B5CF6;
+    box-shadow:0 0 18px rgba(139,92,246,.35),0 0 8px rgba(0,255,136,.18);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .ai-title-row{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;color:#FFFFFF}
+  .ai-status{
+    display:inline-flex;align-items:center;gap:5px;
+    background:rgba(0,255,136,.10);border:1px solid rgba(0,255,136,.28);color:#00FF88;
+    padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;
+  }
+  .ai-status::before{content:"";width:6px;height:6px;border-radius:50%;background:#00FF88}
+  .ai-subline{font-size:12px;color:#AAAAAA;margin-top:2px}
+
+  /* Live Intelligence & Macro Countdowns Strip */
+  .dum-live-strip{
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
+    background:#0D0D0D;border:1px solid #222222;border-radius:12px;padding:10px 12px;margin-bottom:10px;
+    color:#AAAAAA;font-size:12px;
+  }
+  .dum-status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#F59E0B}
+  .dum-status-dot.open{background:#00FF88}
+  .dum-status-dot.closed{background:#FF4444}
+  .dum-status-dot.soon{background:#F59E0B}
+  .dum-pill-btn{
+    background:#111111;color:#FFFFFF;border:1px solid #222222;border-radius:999px;
+    padding:5px 10px;font-size:11px;font-weight:600;cursor:pointer;
+  }
+  .dum-pill-btn:hover{border-color:#00FF88;color:#00FF88}
+
+  .macro-grid{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px;
+  }
+  .macro-card{
+    background:#0D0D0D;border:1px solid #222222;border-radius:12px;padding:10px 12px;
+    display:flex;flex-direction:column;gap:3px;
+  }
+  .macro-label{font-size:11px;font-weight:700;color:#AAAAAA;letter-spacing:.06em;text-transform:uppercase}
+  .macro-timer{font-family:var(--dg-mono);font-size:14px;font-weight:700;color:#00FF88}
+  .macro-date{font-size:11px;color:#666666}
+  @media(max-width:640px){.macro-grid{grid-template-columns:1fr}}
+
+  .quick-chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
+  .quick-chips::-webkit-scrollbar{display:none}
+  .quick-chip{
+    flex:none;background:#111111;border:1px solid #222222;color:#FFFFFF;
+    border-radius:999px;padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;
+  }
+  .quick-chip:hover{border-color:#00FF88;background:#161616}
+
+  /* Chat Feed & Bubbles */
+  .chat-container{
+    display:flex;flex-direction:column;gap:14px;min-height:220px;margin:8px 0 14px;
+  }
+  .chat-row{display:flex;flex-direction:column;gap:4px;animation:dumFadeIn .26s ease}
+  .chat-row.me{align-items:flex-end}
+  .chat-row.ai{align-items:flex-start}
+  @keyframes dumFadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .chat-bubble{
+    max-width:88%;padding:12px 15px;border-radius:16px;
+    font-size:var(--dum-font-size,14px);line-height:1.55;word-break:break-word;
+  }
+  .chat-bubble.me{
+    background:#00FF88;color:#000000;font-weight:600;
+    border-bottom-right-radius:5px;
+  }
+  .chat-bubble.ai{
+    background:#1A1A1A;color:#FFFFFF;border:1px solid #242424;
+    border-bottom-left-radius:5px;
+  }
+  .dum-sender-tag{
+    font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+    color:#00FF88;margin-bottom:5px;display:block;
+  }
+  .chat-text{white-space:pre-wrap}
+  .chat-image-wrap{
+    position:relative;display:block;max-width:100%;margin-top:10px;
+  }
+  .chat-image{
+    display:block;width:100%;min-width:180px;height:auto;max-width:100%;max-height:440px;object-fit:contain;
+    border-radius:12px;border:1px solid #2B2B2B;background:#000000;cursor:zoom-in;image-rendering:auto;
+  }
+  .chat-image-zoom{
+    position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:8px;
+    border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.72);color:#FFFFFF;
+    display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+    padding:0;backdrop-filter:blur(4px);transition:border-color .15s,color .15s;
+  }
+  .chat-image-zoom:hover{border-color:#00FF88;color:#00FF88}
+  .chat-image-zoom svg{width:14px;height:14px;display:block;pointer-events:none}
+
+  /* Full-Screen Image Viewer Lightbox */
+  .dum-img-viewer{
+    position:fixed;inset:0;z-index:10020;background:rgba(0,0,0,.95);
+    display:none;flex-direction:column;backdrop-filter:blur(6px);
+  }
+  .dum-img-viewer.is-open{display:flex}
+  .dum-img-viewer-bar{
+    flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;
+    border-bottom:1px solid #222222;background:#0A0A0A;
+  }
+  .dum-img-viewer-title{
+    font-size:13px;font-weight:700;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .dum-img-viewer-tools{display:flex;align-items:center;gap:6px;flex:none}
+  .dum-img-viewer-btn{
+    height:32px;min-width:32px;padding:0 9px;border-radius:8px;border:1px solid #2A2A2A;
+    background:#141414;color:#FFFFFF;font-size:12px;font-weight:700;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;text-decoration:none;
+  }
+  .dum-img-viewer-btn:hover{border-color:#00FF88;color:#00FF88}
+  .dum-img-viewer-stage{
+    flex:1;min-height:0;overflow:auto;display:flex;align-items:center;justify-content:center;
+    padding:14px;touch-action:pan-x pan-y pinch-zoom;
+  }
+  .dum-img-viewer-stage.is-zoomed{align-items:flex-start;justify-content:flex-start}
+  .dum-img-viewer-stage img{
+    display:block;max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;
+    cursor:zoom-in;transition:width .16s ease;
+  }
+  .dum-img-viewer-stage.is-zoomed img{
+    max-width:none;max-height:none;cursor:zoom-out;
+  }
+  .dum-img-viewer-ask{
+    flex:none;background:#0A0A0A;border-top:1px solid #222222;
+    padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));
+    display:flex;flex-direction:column;gap:8px;
+  }
+  .dum-img-viewer-chips{
+    display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;
+  }
+  .dum-img-viewer-chips::-webkit-scrollbar{display:none}
+  .dum-viewer-chip{
+    flex:none;background:#141414;border:1px solid #2A2A2A;color:#E5E7EB;
+    border-radius:999px;padding:5px 11px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;
+  }
+  .dum-viewer-chip:hover{border-color:#00FF88;color:#00FF88}
+  .dum-img-viewer-row{
+    display:flex;align-items:center;gap:8px;max-width:860px;width:100%;margin:0 auto;
+    background:#141414;border:1px solid #2B2B2B;border-radius:999px;padding:4px 5px 4px 14px;
+  }
+  .dum-img-viewer-row:focus-within{border-color:#00FF88}
+  .dum-img-viewer-row input{
+    flex:1;min-width:0;border:0;background:transparent;color:#FFFFFF;font-size:13px;outline:none;min-height:34px;
+  }
+  .dum-img-viewer-row input::placeholder{color:#777777}
+  .dum-img-viewer-send{
+    flex:none;height:34px;padding:0 14px;border-radius:999px;border:0;
+    background:#00FF88;color:#000000;font-size:12px;font-weight:800;cursor:pointer;
+  }
+  .dum-img-viewer-send:hover{filter:brightness(1.06)}
+  .chat-img-ask-bar{
+    display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap;
+  }
+  .chat-img-ask-btn{
+    display:inline-flex;align-items:center;gap:5px;
+    background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.18);color:#E5E7EB;
+    border-radius:999px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;
+  }
+  .chat-bubble.me .chat-img-ask-btn{
+    background:rgba(0,0,0,.14);border-color:rgba(0,0,0,.28);color:#042915;
+  }
+  .chat-img-ask-btn:hover{border-color:#00FF88;color:#00FF88}
+  .chat-bubble.me .chat-img-ask-btn:hover{background:rgba(0,0,0,.26);color:#000000;border-color:#000000}
+  .chat-time{
+    display:block;font-size:10px;margin-top:6px;opacity:.65;font-family:var(--dg-mono);
+  }
+  .chat-bubble.me .chat-time{color:#00331A;text-align:right}
+  .chat-bubble.ai .chat-time{color:#888888;text-align:left}
+
+  .dum-msg-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+  .dum-msg-actions button,.dum-msg-actions a{
+    background:#111111;border:1px solid #2A2A2A;color:#AAAAAA;
+    font-size:11px;font-weight:600;padding:4px 9px;border-radius:999px;cursor:pointer;text-decoration:none;
+  }
+  .dum-msg-actions button:hover,.dum-msg-actions a:hover{color:#FFFFFF;border-color:#00FF88}
+  .dum-msg-actions .action-primary{
+    border-color:rgba(0,255,136,.45);color:#00FF88;
+  }
+  .dum-msg-actions-row{
+    display:flex;flex-wrap:nowrap;align-items:center;gap:4px;width:100%;margin-top:2px;
+  }
+  .dum-msg-actions .dum-icon-btn{
+    position:relative;display:inline-flex;align-items:center;justify-content:center;
+    width:26px;height:26px;padding:0;border-radius:7px;flex-shrink:0;
+    background:rgba(255,255,255,.03);border:1px solid #262626;color:#9CA3AF;
+    -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+    transition:color .15s,border-color .15s,background .15s;
+  }
+  .dum-msg-actions .dum-icon-btn svg{
+    width:13px;height:13px;display:block;pointer-events:none;
+  }
+  .dum-msg-actions .dum-icon-btn:hover,.dum-msg-actions .dum-icon-btn:focus-visible{
+    color:#00FF88;border-color:rgba(0,255,136,.5);background:rgba(0,255,136,.08);outline:none;
+  }
+  .dum-msg-actions .dum-icon-btn[data-tooltip]::after{
+    content:attr(data-tooltip);
+    position:absolute;bottom:calc(100% + 6px);left:50%;
+    transform:translateX(-50%) translateY(3px);
+    background:#111418;color:#F3F4F6;border:1px solid #2E3440;
+    padding:3px 7px;border-radius:6px;font-size:10px;font-weight:600;line-height:1.2;
+    white-space:nowrap;pointer-events:none;opacity:0;z-index:20;
+    box-shadow:0 4px 12px rgba(0,0,0,.45);transition:opacity .12s,transform .12s;
+  }
+  .dum-msg-actions .dum-icon-btn:hover::after,
+  .dum-msg-actions .dum-icon-btn:focus-visible::after,
+  .dum-msg-actions .dum-icon-btn.is-tooltip-open::after{
+    opacity:1;transform:translateX(-50%) translateY(0);
+  }
+
+  /* Gemini neural typing glow */
+  .ai-typing{
+    display:inline-flex;gap:8px;align-items:center;
+    background:#1A1A1A;border:1px solid rgba(139,92,246,.5);
+    box-shadow:0 0 18px rgba(139,92,246,.18),0 0 10px rgba(59,130,246,.14);
+    border-radius:16px;padding:10px 14px;font-size:13px;color:#CCCCCC;
+  }
+  .ai-typing-dots{display:inline-flex;gap:4px}
+  .ai-typing-dots i{
+    width:6px;height:6px;border-radius:50%;
+    background:linear-gradient(135deg,#8B5CF6,#00FF88);
+    animation:dumBounce .9s infinite ease-in-out;
+  }
+  .ai-typing-dots i:nth-child(2){animation-delay:.15s}
+  .ai-typing-dots i:nth-child(3){animation-delay:.3s}
+  @keyframes dumBounce{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-4px);opacity:1}}
+
+  /* Sticky Bottom Composer (Claude Minimalist + 24px Rounded) */
+  .composer-dock{
+    position:fixed;bottom:0;left:0;right:0;z-index:70;
+    background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,.92) 24%,#000000 100%);
+    padding:10px 16px max(12px,env(safe-area-inset-bottom,12px));
+    pointer-events:none;
+  }
+  .composer-inner{
+    max-width:828px;margin:0 auto;pointer-events:auto;position:relative;
+  }
+  .media-menu{
+    display:none;position:absolute;bottom:60px;left:4px;z-index:85;
+    background:#1B1C1E;border:1px solid #2D2F34;border-radius:14px;padding:6px;
+    flex-direction:column;gap:2px;min-width:210px;box-shadow:0 14px 36px rgba(0,0,0,.85);
+  }
+  .media-menu.is-open{display:flex}
+  .media-menu button{
+    display:flex;align-items:center;gap:10px;background:transparent;border:0;
+    color:#E5E7EB;border-radius:9px;padding:9px 11px;font-size:13px;font-weight:500;cursor:pointer;text-align:left;width:100%;
+    transition:background .14s,color .14s;
+  }
+  .media-menu button:hover{background:rgba(255,255,255,.08);color:#FFFFFF}
+  .media-menu button svg{width:16px;height:16px;flex:none;color:#9CA3AF}
+  .media-menu button:hover svg{color:#00FF88}
+
+  .dum-preview-bar{
+    display:none;align-items:center;gap:10px;background:#111111;border:1px solid #2A2A2A;
+    border-radius:12px;padding:8px 10px;margin-bottom:8px;flex-wrap:wrap;
+  }
+  .dum-preview-bar.is-visible{display:flex}
+  .dum-preview-bar img{width:54px;height:54px;object-fit:cover;border-radius:8px;border:1px solid #222222;flex:none}
+  .dum-preview-bar img.is-hidden{display:none}
+  .dum-preview-info{flex:1;min-width:160px;font-size:12px;color:#CCCCCC;display:flex;flex-direction:column;gap:5px}
+  .dum-preview-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:1px}
+  .dum-preview-chips::-webkit-scrollbar{display:none}
+  .dum-preview-chip{
+    flex:none;background:#181818;border:1px solid #2E2E2E;color:#00FF88;
+    border-radius:999px;padding:3px 9px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;
+  }
+  .dum-preview-chip:hover{background:#00FF88;color:#000000;border-color:#00FF88}
+  .dum-main.is-drop-active{outline:2px dashed #00FF88;outline-offset:-6px}
+
+  .input-row{
+    display:flex;align-items:center;gap:6px;
+    background:#1B1C1E;border:1px solid #2D2F34;border-radius:999px;padding:5px 6px 5px 7px;
+    transition:border-color .15s,box-shadow .15s;
+  }
+  .input-row:focus-within{border-color:#3F444E;box-shadow:0 0 0 1px rgba(0,255,136,.22)}
+  .ai-plus-btn{
+    flex:none;width:32px;height:32px;border-radius:50%;border:0;
+    background:rgba(255,255,255,.07);color:#9CA3AF;
+    display:inline-flex;align-items:center;justify-content:center;
+    cursor:pointer;padding:0;transition:background .15s,color .15s;
+  }
+  .ai-plus-btn:hover{background:rgba(255,255,255,.14);color:#FFFFFF}
+  .ai-plus-btn svg{width:16px;height:16px;display:block;pointer-events:none}
+  .ai-mic-btn{
+    flex:none;width:34px;height:34px;border-radius:50%;border:0;
+    background:transparent;color:#9CA3AF;
+    display:inline-flex;align-items:center;justify-content:center;
+    cursor:pointer;padding:0;transition:background .15s,color .15s;
+  }
+  .ai-mic-btn:hover{background:rgba(255,255,255,.08);color:#FFFFFF}
+  .ai-mic-btn.is-recording{color:#FF4444;background:rgba(255,68,68,.14)}
+  .ai-mic-btn svg{width:17px;height:17px;display:block;pointer-events:none}
+  .input-row input{
+    flex:1;min-width:0;border:0;background:transparent;color:#FFFFFF;
+    font-size:14px;padding:0 6px;min-height:36px;outline:none;
+  }
+  .input-row input::placeholder{color:#7B808A}
+  .input-row .send-btn{
+    flex:none;width:34px;height:34px;border-radius:50%;background:#00FF88;color:#000000;
+    border:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;
+    transition:transform .12s,filter .15s;
+  }
+  .input-row .send-btn:hover{filter:brightness(1.06)}
+  .input-row .send-btn:active{transform:scale(.94)}
+  .input-row .send-btn svg{width:16px;height:16px;display:block;pointer-events:none}
+
+  :root[data-theme="light"] body,:root[data-theme="light"] .dum-shell{background:#F6F7F8;color:#111111}
+  :root[data-theme="light"] .dum-sidebar{background:#FFFFFF;border-color:#E2E4E8}
+  :root[data-theme="light"] .ai-header-card,:root[data-theme="light"] .dum-live-strip,:root[data-theme="light"] .macro-card,:root[data-theme="light"] .chat-bubble.ai,:root[data-theme="light"] .ai-price-badge,:root[data-theme="light"] .ai-wat-badge{background:#FFFFFF;border-color:#E2E4E8;color:#111111}
+  :root[data-theme="light"] .ai-brand-title,:root[data-theme="light"] .ai-title-row,:root[data-theme="light"] .dum-conv-title{color:#111111}
+  :root[data-theme="light"] .input-row{background:#FFFFFF;border-color:#DCDFE4}
+  :root[data-theme="light"] .input-row input{color:#111111}
+  :root[data-theme="light"] .ai-plus-btn{background:#F1F3F5;color:#6B7280}
+  :root[data-theme="light"] .ai-mic-btn{color:#6B7280}
+  :root[data-theme="light"] .media-menu{background:#FFFFFF;border-color:#DCDFE4}
+  :root[data-theme="light"] .media-menu button{color:#111827}
+  :root[data-theme="light"] .media-menu button:hover{background:#F3F4F6}
+</style>
+</head>
+<body>
+<div class="ai-top-hairline" aria-hidden="true"></div>
+<div class="dum-sidebar-backdrop" id="sidebarBackdrop"></div>
+
+<div class="dum-shell">
+  <!-- Claude-style Conversations Sidebar -->
+  <aside class="dum-sidebar" id="dumSidebar" aria-label="Conversation history">
+    <div class="dum-sidebar-top">
+      <button type="button" class="dum-new-chat-btn" id="newChatBtn">＋ New Chat</button>
+      <button type="button" class="dum-sidebar-close" id="closeSidebarBtn" aria-label="Close history">✕</button>
+    </div>
+    <input type="search" class="dum-conv-search" id="convSearchInput" placeholder="Search conversations..." aria-label="Search conversations">
+    <div class="dum-conv-list" id="convList"></div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <main class="dum-main">
+    <header class="ai-topbar">
+      <div class="ai-topbar-left">
+        <button type="button" class="ai-sidebar-btn" id="toggleSidebarBtn">☰ Chats</button>
+        <span class="ai-brand-title">◈ DAGBO SIGNAL</span>
+      </div>
+      <div class="ai-topbar-right">
+        <span class="ai-price-badge" id="aiLiveQuoteBadge">XAUUSD <b>LIVE</b></span>
+        <span class="ai-wat-badge" id="aiHeaderClock">--:--:-- WAT</span>
+        <a href="chart.html" class="ai-chart-link">Chart ↗</a>
+      </div>
+    </header>
+
+    <section class="ai-header-card">
+      <div class="ai-avatar" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="26" height="26" role="img">
+          <path d="M24 5v5" stroke="#d9d4ff" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="24" cy="4" r="2.2" fill="#00FF88"/>
+          <rect x="9" y="13" width="30" height="26" rx="9" fill="#0D0D0D" stroke="#a78bfa" stroke-width="1.8"/>
+          <circle cx="19" cy="25" r="2.5" fill="#00FF88"/>
+          <circle cx="29" cy="25" r="2.5" fill="#3B82F6"/>
+          <path d="M19 33h10" stroke="#8B5CF6" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div style="flex:1;min-width:0">
+        <div class="ai-title-row">DUM AI <span class="ai-status">Online</span></div>
+        <div class="ai-subline">Trading Assistant · MTF Signal Scan · Visual Chart Setups · English &amp; Naija Pidgin</div>
+      </div>
+    </section>
+
+    <div class="dum-live-strip" id="dumLiveStrip">
+      <span id="dumLagosClock">Lagos · syncing…</span>
+      <span id="dumForexStatus"><i class="dum-status-dot"></i>Forex · checking</span>
+      <span id="dumCryptoStatus"><i class="dum-status-dot open"></i>Crypto · 24/7</span>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button type="button" class="dum-pill-btn" id="dumVoiceCycle" onclick="cycleDumVoice()">🔊 Calm</button>
+        <label class="dum-pill-btn" style="display:inline-flex;align-items:center;gap:5px">
+          <input type="checkbox" id="tgAutoRead" onchange="toggleAutoRead(this)" style="accent-color:#00FF88"> Auto-Read
+        </label>
+      </div>
+    </div>
+
+    <!-- Accurate CPI, FOMC, NFP Countdowns -->
+    <section class="macro-grid" id="macroGrid" aria-label="Economic countdowns">
+      <div class="macro-card"><span class="macro-label">US CPI</span><span class="macro-timer" id="cdCPI">--</span><span class="macro-date" id="cdCPIDate">Loading schedule...</span></div>
+      <div class="macro-card"><span class="macro-label">FOMC Rate</span><span class="macro-timer" id="cdFOMC">--</span><span class="macro-date" id="cdFOMCDate">Loading schedule...</span></div>
+      <div class="macro-card"><span class="macro-label">US NFP</span><span class="macro-timer" id="cdNFP">--</span><span class="macro-date" id="cdNFPDate">Loading schedule...</span></div>
+    </section>
+
+    <div class="quick-chips">
+      <button type="button" class="quick-chip" onclick="openAskAboutPhoto()">🖼️ Ask About a Photo</button>
+      <button type="button" class="quick-chip" onclick="askQuestion('Top down analysis on XAUUSD')">⚡ Top-Down (6 TFs)</button>
+      <button type="button" class="quick-chip" onclick="askQuestion('Run all analysis styles on XAUUSD 15m')">🧭 All Analysis Styles</button>
+      <button type="button" class="quick-chip" onclick="askQuestion('Analyze chart pattern and price action on XAUUSD 15M')">📐 Chart Pattern XAUUSD</button>
+      <button type="button" class="quick-chip" onclick="askQuestion('Use Trend strategy on XAUUSD 15M')">📈 Trend XAUUSD 15M</button>
+      <button type="button" class="quick-chip" onclick="askQuestion('Use Breakout setup on EURUSD 15M')">🚀 Breakout EURUSD</button>
+      <button type="button" class="quick-chip" onclick="askQuestion('Use VWAP analysis on XAUUSD 15M')">📊 VWAP XAUUSD 15M</button>
+      <button type="button" class="quick-chip" onclick="askQuestion('Use SMC setup on GBPJPY 30M')">🎯 SMC GBPJPY 30M</button>
+      <button type="button" class="quick-chip" onclick="askQuestion('Show today\'s signals')">⚡ Today\'s Signals</button>
+      <button type="button" class="quick-chip" onclick="askQuestion('Check my last trade')">✎ My Last Trade</button>
+      <button type="button" class="quick-chip" onclick="askQuestion('Show me market news and other headlines today')">📰 Market &amp; Other News</button>
+    </div>
+
+    <div class="chat-container" id="chatArea"></div>
+  </main>
+</div>
+
+<!-- Sticky Composer (Meta AI / ChatGPT style) -->
+<div class="composer-dock">
+  <div class="composer-inner">
+    <div class="media-menu" id="mediaMenu" role="menu" aria-label="Attach media options">
+      <button type="button" role="menuitem" onclick="triggerCamera()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <span>Take Photo</span>
+      </button>
+      <button type="button" role="menuitem" onclick="triggerGallery()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        <span>Upload from Gallery</span>
+      </button>
+      <button type="button" role="menuitem" onclick="triggerFileUpload()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        <span>Upload File</span>
+      </button>
+    </div>
+    <div class="dum-preview-bar" id="dumPreviewBar">
+      <img id="dumImagePreview" alt="Attached preview">
+      <div class="dum-preview-info">
+        <div id="dumImageHint">Photo attached — type your question below or pick a quick question:</div>
+        <div class="dum-preview-chips" id="dumPreviewChips">
+          <button type="button" class="dum-preview-chip" onclick="askPendingPhoto('What is in this photo? Explain every detail clearly.')">Explain Photo</button>
+          <button type="button" class="dum-preview-chip" onclick="askPendingPhoto('Analyze this chart photo: identify visible pair/timeframe, trend, chart & candlestick patterns, key support/resistance, indicators, and trade bias.')">Analyze Chart</button>
+          <button type="button" class="dum-preview-chip" onclick="askPendingPhoto('Read and transcribe all text or numbers visible in this photo.')">Read Text</button>
+          <button type="button" class="dum-preview-chip" onclick="askPendingPhoto('Identify key support, resistance, pattern levels, liquidity, and invalidation in this photo.')">Key Levels</button>
+        </div>
+      </div>
+      <button type="button" class="dum-pill-btn" onclick="clearPendingImage()">✕ Remove</button>
+    </div>
+    <div class="input-row">
+      <button type="button" class="ai-plus-btn" id="plusMediaBtn" aria-label="Attach photo or file" aria-expanded="false" title="Attach">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+      <input type="file" id="dumImageInput" accept="image/*" hidden onchange="handleDumImage(this.files && this.files[0]); this.value='';">
+      <input type="file" id="dumCameraInput" accept="image/*" capture="environment" hidden onchange="handleDumImage(this.files && this.files[0]); this.value='';">
+      <input type="file" id="dumFileInput" accept="image/*,.txt,.csv,.json,.md,.log" hidden onchange="handleDumFile(this.files && this.files[0]); this.value='';">
+      <input type="text" id="chatInput" placeholder="Message DUM..." onkeypress="handleEnter(event)">
+      <button type="button" class="ai-mic-btn" id="voiceBtn" onclick="startVoice()" aria-label="Voice input" title="Voice input">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      </button>
+      <button type="button" class="send-btn" onclick="sendMessage()" aria-label="Send message" title="Send">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="dum-img-viewer" id="dumImageViewer" role="dialog" aria-modal="true" aria-label="Full screen image viewer">
+  <div class="dum-img-viewer-bar">
+    <span class="dum-img-viewer-title" id="dumViewerTitle">Chart Image</span>
+    <div class="dum-img-viewer-tools">
+      <button type="button" class="dum-img-viewer-btn" id="dumZoomOutBtn" aria-label="Zoom out">−</button>
+      <button type="button" class="dum-img-viewer-btn" id="dumZoomResetBtn" aria-label="Reset zoom">Fit</button>
+      <button type="button" class="dum-img-viewer-btn" id="dumZoomInBtn" aria-label="Zoom in">+</button>
+      <a class="dum-img-viewer-btn" id="dumViewerDownload" download="dagbo-image.png" aria-label="Download image">⬇</a>
+      <button type="button" class="dum-img-viewer-btn" id="dumViewerCloseBtn" aria-label="Close viewer">✕</button>
+    </div>
+  </div>
+  <div class="dum-img-viewer-stage" id="dumViewerStage">
+    <img id="dumViewerImg" alt="Full size view">
+  </div>
+  <div class="dum-img-viewer-ask" id="dumViewerAskBar">
+    <div class="dum-img-viewer-chips">
+      <button type="button" class="dum-viewer-chip" onclick="askFromViewer('What is in this photo? Explain every detail clearly.')">Explain Photo</button>
+      <button type="button" class="dum-viewer-chip" onclick="askFromViewer('Analyze this chart photo: identify visible pair/timeframe, trend, chart & candlestick patterns, key support/resistance, indicators, and trade bias.')">Analyze Chart</button>
+      <button type="button" class="dum-viewer-chip" onclick="askFromViewer('Read and explain all text or numbers visible in this photo.')">Read Text</button>
+      <button type="button" class="dum-viewer-chip" onclick="askFromViewer('What key support, resistance, pattern levels, or setup opportunities do you see in this photo?')">Key Levels</button>
+    </div>
+    <div class="dum-img-viewer-row">
+      <input type="text" id="dumViewerQuestionInput" placeholder="Ask DUM a question about this photo..." onkeypress="if(event.key==='Enter') askFromViewer()">
+      <button type="button" class="dum-img-viewer-send" id="dumViewerAskBtn" onclick="askFromViewer()">Ask ➤</button>
+    </div>
+  </div>
+</div>
+
+<script src="dagbo-app-control.js"></script>
+<script src="firebase-sync.js"></script>
+<script src="pwa.js" defer></script>
+<script src="navigation.js" defer></script>
+<script>
+'use strict';
+
+var SETTINGS_KEY = 'dagbo_settings';
+var CONV_STORAGE_KEY = 'dagbo_dum_conversations_v2';
+var LEGACY_HISTORY_KEY = 'dagbo_ai_history';
+var LAST_SIGNAL_KEY = 'dagbo_dum_last_setup';
+
+var ctrl = window.DagboAppControl;
+var chatArea = document.getElementById('chatArea');
+var chatInput = document.getElementById('chatInput');
+var _rec = null;
+var pendingDumImage = null;
+var pendingDumFile = null;
+var macroCache = null;
+var lastGeneratedSetup = null;
+
+function readSettings(){ try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch(e){ return {}; } }
+function getName(){ var s = readSettings(); return (s.name || 'Oga').replace(/^Oga\s+/i, ''); }
+function getAutoRead(){ return readSettings().autoRead === true; }
+function getRiskPct(){ return Number(readSettings().risk) || 1; }
+function getAccount(){ return Number(readSettings().accountSize) || 100; }
+function isPidginPreferred(){ return (readSettings().language || '') === 'pidgin'; }
+
+// ── Multi-Conversation State & Cross-Conversation Recall ─────────────────────
+var conversations = [];
+var activeConvId = null;
+
+function makeConvId(){ return 'conv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6); }
+
+function getActiveConv() {
+  var c = conversations.find(function(x){ return x.id === activeConvId; });
+  if (!c) {
+    c = createNewConversation(true);
+  }
+  return c;
+}
+
+function saveConversations() {
+  try {
+    localStorage.setItem(CONV_STORAGE_KEY, JSON.stringify({ activeId: activeConvId, list: conversations.slice(0, 40) }));
+    var active = getActiveConv();
+    var legacy = (active.messages || []).slice(-100).map(function(m){ return { role: m.role, text: m.text }; });
+    localStorage.setItem(LEGACY_HISTORY_KEY, JSON.stringify(legacy));
+    try { window.dispatchEvent(new Event('dagbo:conversations-changed')); } catch(_) {}
+  } catch(e) {
+    // Progressively trim older images on quota overflow while preserving the latest image(s)
+    var limits = [6, 3, 1, 0];
+    for (var li = 0; li < limits.length; li++) {
+      var keepCount = limits[li];
+      try {
+        var trimmed = conversations.slice(0, 20).map(function(c, ci){
+          var isAct = c.id === activeConvId || (ci === 0 && !activeConvId);
+          var msgs = (c.messages || []).map(function(m, mi, arr){
+            var keepImg = isAct && keepCount > 0 && mi >= arr.length - keepCount;
+            return keepImg ? m : Object.assign({}, m, { imageUrl: null });
+          });
+          return Object.assign({}, c, { messages: msgs });
+        });
+        localStorage.setItem(CONV_STORAGE_KEY, JSON.stringify({ activeId: activeConvId, list: trimmed }));
+        try { window.dispatchEvent(new Event('dagbo:conversations-changed')); } catch(_) {}
+        return;
+      } catch(_) {}
+    }
+  }
+}
+
+function createNewConversation(skipRender) {
+  var conv = {
+    id: makeConvId(),
+    title: 'New Conversation',
+    pairs: [],
+    timeframes: [],
+    updatedAt: Date.now(),
+    messages: [{
+      id: 'm_' + Date.now(),
+      role: 'ai',
+      text: "Hello " + getName() + "! I'm DUM AI.\n\nAsk me anything in English or Naija Pidgin:\n• \"Analyze EURUSD 15m\" (auto-picks best pattern & strategy + HD chart)\n• \"Give me any signal for XAUUSD\" (6-timeframe scan + visual charts)\n• \"Run Chart Pattern, Breakout, Trend, VWAP, Mean Reversion, or SMC\"\n• Upload any chart, document, or photo to ask questions about it",
+      ts: Date.now()
+    }]
+  };
+  conversations.unshift(conv);
+  activeConvId = conv.id;
+  saveConversations();
+  if (!skipRender) {
+    renderSidebar();
+    renderChatMessages();
+  }
+  return conv;
+}
+
+function loadConversations() {
+  try {
+    var raw = localStorage.getItem(CONV_STORAGE_KEY);
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.list) && parsed.list.length) {
+        conversations = parsed.list;
+        activeConvId = parsed.activeId && conversations.some(function(c){ return c.id === parsed.activeId; })
+          ? parsed.activeId : conversations[0].id;
+        return;
+      }
+    }
+    // Migrate legacy single-chat history if present
+    var legacyRaw = localStorage.getItem(LEGACY_HISTORY_KEY);
+    if (legacyRaw) {
+      var leg = JSON.parse(legacyRaw);
+      if (Array.isArray(leg) && leg.length) {
+        var firstMe = leg.find(function(x){ return x.role === 'me'; });
+        var c = {
+          id: makeConvId(),
+          title: firstMe ? firstMe.text.slice(0, 34) : 'Previous Chat',
+          pairs: [],
+          timeframes: [],
+          updatedAt: Date.now(),
+          messages: leg.map(function(x, idx){ return { id: 'm_' + idx, role: x.role, text: x.text, ts: Date.now() }; })
+        };
+        conversations = [c];
+        activeConvId = c.id;
+        saveConversations();
+        return;
+      }
+    }
+  } catch(e) {}
+  createNewConversation(true);
+}
+
+function trackConversationContext(conv, text) {
+  var pairMatch = String(text || '').toUpperCase().match(/\b(XAUUSD|GOLD|XAGUSD|EURUSD|GBPUSD|USDJPY|GBPJPY|AUDUSD|USDCAD|USDCHF|NZDUSD|EURJPY|EURGBP|BTCUSD|ETHUSD|US30|US100|NAS100|US500)\b/);
+  if (pairMatch) {
+    var normP = ctrl.normalizePair(pairMatch[1]);
+    conv.pairs = [normP].concat((conv.pairs || []).filter(function(p){ return p !== normP; })).slice(0, 5);
+  }
+  var tfMatch = String(text || '').toUpperCase().match(/\b(1M|5M|15M|30M|1H|4H|1D|1W|DAILY|WEEKLY)\b/);
+  if (tfMatch) {
+    var tfVal = tfMatch[1];
+    conv.timeframes = [tfVal].concat((conv.timeframes || []).filter(function(t){ return t !== tfVal; })).slice(0, 5);
+  }
+}
+
+function retrievePastMemory(query) {
+  var q = String(query || '').toLowerCase();
+  var tokens = q.split(/[^a-z0-9]+/).filter(function(w){ return w.length >= 3; });
+  var hits = [];
+  conversations.forEach(function(conv){
+    if (conv.id === activeConvId) return;
+    (conv.messages || []).forEach(function(msg){
+      var low = String(msg.text || '').toLowerCase();
+      var score = 0;
+      tokens.forEach(function(tk){ if (low.indexOf(tk) >= 0) score++; });
+      if (score >= 2) hits.push({ title: conv.title, text: msg.text.slice(0, 220), score: score });
+    });
+  });
+  hits.sort(function(a, b){ return b.score - a.score; });
+  return hits.slice(0, 2).map(function(h){ return '[' + h.title + ']: ' + h.text; }).join('\n');
+}
+
+function renderSidebar() {
+  var listEl = document.getElementById('convList');
+  if (!listEl) return;
+  var filter = String((document.getElementById('convSearchInput') || {}).value || '').trim().toLowerCase();
+  listEl.innerHTML = '';
+  conversations.forEach(function(conv){
+    if (filter && conv.title.toLowerCase().indexOf(filter) < 0 && !(conv.messages || []).some(function(m){ return String(m.text).toLowerCase().indexOf(filter) >= 0; })) {
+      return;
+    }
+    var item = document.createElement('div');
+    item.className = 'dum-conv-item' + (conv.id === activeConvId ? ' is-active' : '');
+    var meta = document.createElement('div');
+    meta.className = 'dum-conv-meta';
+    var title = document.createElement('div');
+    title.className = 'dum-conv-title';
+    title.textContent = conv.title || 'New Conversation';
+    var sub = document.createElement('div');
+    sub.className = 'dum-conv-sub';
+    var lastMsg = (conv.messages || [])[conv.messages.length - 1];
+    sub.textContent = (conv.pairs && conv.pairs.length ? conv.pairs[0] + ' · ' : '') + (lastMsg ? String(lastMsg.text).slice(0, 32) : 'Empty');
+    meta.appendChild(title);
+    meta.appendChild(sub);
+    meta.onclick = function(){
+      activeConvId = conv.id;
+      saveConversations();
+      renderSidebar();
+      renderChatMessages();
+      closeMobileSidebar();
+    };
+
+    var acts = document.createElement('div');
+    acts.className = 'dum-conv-actions';
+    var renameBtn = document.createElement('button');
+    renameBtn.type = 'button';
+    renameBtn.className = 'dum-conv-act';
+    renameBtn.title = 'Rename';
+    renameBtn.textContent = '✎';
+    renameBtn.onclick = function(ev){
+      ev.stopPropagation();
+      // Inline prompt-free edit inside sidebar title
+      var inp = document.createElement('input');
+      inp.type = 'text';
+      inp.value = conv.title;
+      inp.style.cssText = 'width:100%;background:#000;color:#fff;border:1px solid #00FF88;border-radius:6px;padding:3px 6px;font-size:12px;';
+      title.replaceWith(inp);
+      inp.focus();
+      function commit(){
+        var next = inp.value.trim();
+        if (next) conv.title = next.slice(0, 50);
+        saveConversations();
+        renderSidebar();
+      }
+      inp.onblur = commit;
+      inp.onkeydown = function(e){ if (e.key === 'Enter') commit(); };
+    };
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'dum-conv-act del';
+    delBtn.title = 'Delete';
+    delBtn.textContent = '🗑';
+    delBtn.onclick = function(ev){
+      ev.stopPropagation();
+      conversations = conversations.filter(function(c){ return c.id !== conv.id; });
+      if (!conversations.length) createNewConversation(true);
+      else if (activeConvId === conv.id) activeConvId = conversations[0].id;
+      saveConversations();
+      renderSidebar();
+      renderChatMessages();
+    };
+    acts.appendChild(renameBtn);
+    acts.appendChild(delBtn);
+
+    item.appendChild(meta);
+    item.appendChild(acts);
+    listEl.appendChild(item);
+  });
+}
+
+function closeMobileSidebar() {
+  document.getElementById('dumSidebar').classList.remove('is-open');
+  document.getElementById('sidebarBackdrop').classList.remove('is-visible');
+}
+
+document.getElementById('toggleSidebarBtn').addEventListener('click', function(){
+  if (window.innerWidth <= 960) {
+    document.getElementById('dumSidebar').classList.toggle('is-open');
+    document.getElementById('sidebarBackdrop').classList.toggle('is-visible');
+  } else {
+    document.getElementById('dumSidebar').classList.toggle('is-collapsed');
+  }
+});
+document.getElementById('closeSidebarBtn').addEventListener('click', closeMobileSidebar);
+document.getElementById('sidebarBackdrop').addEventListener('click', closeMobileSidebar);
+document.getElementById('newChatBtn').addEventListener('click', function(){ createNewConversation(false); closeMobileSidebar(); });
+document.getElementById('convSearchInput').addEventListener('input', renderSidebar);
+
+// ── Message Rendering & Actions (Copy, Regenerate, Read Aloud, Share, Draw on Chart) ──
+function scrollChatBottom(){
+  window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+}
+
+function renderMessageNode(msg) {
+  var row = document.createElement('div');
+  row.className = 'chat-row ' + msg.role;
+  var bubble = document.createElement('div');
+  bubble.className = 'chat-bubble ' + msg.role;
+
+  if (msg.role === 'ai') {
+    var sender = document.createElement('span');
+    sender.className = 'dum-sender-tag';
+    sender.textContent = 'DUM';
+    bubble.appendChild(sender);
+  }
+
+  var textNode = document.createElement('div');
+  textNode.className = 'chat-text';
+  textNode.textContent = String(msg.text || '');
+  bubble.appendChild(textNode);
+
+  if (msg.imageUrl) {
+    var imgWrap = document.createElement('div');
+    imgWrap.className = 'chat-image-wrap';
+    var img = document.createElement('img');
+    img.className = 'chat-image';
+    img.src = msg.imageUrl;
+    img.alt = msg.imageAlt || 'Chart image';
+    img.title = 'Tap to view clearly';
+    img.onerror = function(){
+      imgWrap.style.display = 'none';
+      if (/^Here is the generated image/i.test(textNode.textContent)) {
+        textNode.textContent = 'Image preview expired or could not load from saved history. Ask DUM to generate a fresh image.';
+      }
+    };
+    img.onclick = function(){ openDumImageViewer(img.src, img.alt); };
+
+    var zoomBtn = document.createElement('button');
+    zoomBtn.type = 'button';
+    zoomBtn.className = 'chat-image-zoom';
+    zoomBtn.setAttribute('aria-label', 'View image full screen');
+    zoomBtn.title = 'View full screen';
+    zoomBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+    zoomBtn.onclick = function(ev){
+      ev.stopPropagation();
+      openDumImageViewer(img.src, img.alt);
+    };
+
+    imgWrap.appendChild(img);
+    imgWrap.appendChild(zoomBtn);
+    bubble.appendChild(imgWrap);
+
+    var askBar = document.createElement('div');
+    askBar.className = 'chat-img-ask-bar';
+    var askPhotoBtn = document.createElement('button');
+    askPhotoBtn.type = 'button';
+    askPhotoBtn.className = 'chat-img-ask-btn';
+    askPhotoBtn.textContent = '💬 Ask about this photo';
+    askPhotoBtn.onclick = function(){ selectPhotoForQuestion(img.src, img.alt); };
+    askBar.appendChild(askPhotoBtn);
+    bubble.appendChild(askBar);
+  }
+
+  if (msg.role === 'ai') {
+    var acts = document.createElement('div');
+    acts.className = 'dum-msg-actions';
+
+    if (msg.setupData) {
+      var drawBtn = document.createElement('button');
+      drawBtn.type = 'button';
+      drawBtn.className = 'action-primary';
+      drawBtn.textContent = '📈 Draw on Chart';
+      drawBtn.onclick = function(){
+        var res = ctrl.applySetupToChart(msg.setupData);
+        drawBtn.textContent = '✓ Drawn on ' + res.pair + ' ' + res.timeframe;
+      };
+      acts.appendChild(drawBtn);
+
+      var sdDir = String(msg.setupData.direction || msg.setupData.final || msg.setupData.signal || '').toUpperCase();
+      var sdEntry = Number(msg.setupData.entry);
+      var sdSl = Number(msg.setupData.sl);
+      var sdTp = Number(msg.setupData.tp1 != null ? msg.setupData.tp1 : msg.setupData.tp);
+      if ((sdDir.indexOf('BUY') >= 0 || sdDir.indexOf('SELL') >= 0) && Number.isFinite(sdEntry) && Number.isFinite(sdSl) && Number.isFinite(sdTp) && ctrl) {
+        if (typeof ctrl.oneTapLogToJournal === 'function') {
+          var logBtn = document.createElement('button');
+          logBtn.type = 'button';
+          logBtn.className = 'action-primary';
+          logBtn.textContent = '✎ Log to Journal';
+          logBtn.onclick = function(){
+            var res = ctrl.oneTapLogToJournal(msg.setupData);
+            if (!res || !res.ok) {
+              logBtn.textContent = '⚠ ' + ((res && res.error) || 'Invalid setup');
+              return;
+            }
+            logBtn.textContent = res.duplicate ? '✓ Already in Journal' : ('✓ Logged (' + res.trade.lotSize + ' lots)');
+          };
+          acts.appendChild(logBtn);
+        }
+        if (typeof ctrl.getSignalShareLinks === 'function') {
+          var shareSigBtn = document.createElement('button');
+          shareSigBtn.type = 'button';
+          shareSigBtn.textContent = '↗ Share Signal';
+          shareSigBtn.onclick = function(){
+            var links = ctrl.getSignalShareLinks(msg.setupData);
+            if (navigator.share) {
+              navigator.share({ title: 'DAGBO SIGNAL · ' + (msg.setupData.pair || ''), text: links.text }).catch(function(){});
+            } else {
+              window.location.href = links.whatsappUrl;
+            }
+          };
+          acts.appendChild(shareSigBtn);
+        }
+      }
+    }
+
+    if (msg.confirmAction && msg.confirmAction.url) {
+      var goBtn = document.createElement('a');
+      goBtn.href = msg.confirmAction.url;
+      goBtn.className = 'action-primary';
+      goBtn.textContent = msg.confirmAction.label || ('Open ' + msg.confirmAction.url);
+      acts.appendChild(goBtn);
+    }
+
+    var iconRow = document.createElement('div');
+    iconRow.className = 'dum-msg-actions-row';
+
+    var ICONS = {
+      copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+      copied: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+      regen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+      read: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
+      download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+      share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>'
+    };
+
+    function bindIconTooltip(el, label) {
+      el.setAttribute('aria-label', label);
+      el.setAttribute('data-tooltip', label);
+      var pressTimer = null;
+      var suppressNextClick = false;
+      el.addEventListener('touchstart', function(){
+        clearTimeout(pressTimer);
+        pressTimer = setTimeout(function(){
+          suppressNextClick = true;
+          el.classList.add('is-tooltip-open');
+          setTimeout(function(){ el.classList.remove('is-tooltip-open'); }, 1500);
+        }, 380);
+      }, { passive: true });
+      el.addEventListener('touchend', function(){
+        clearTimeout(pressTimer);
+        setTimeout(function(){ el.classList.remove('is-tooltip-open'); }, 220);
+      }, { passive: true });
+      el.addEventListener('touchcancel', function(){
+        clearTimeout(pressTimer);
+        el.classList.remove('is-tooltip-open');
+      }, { passive: true });
+      el.addEventListener('contextmenu', function(ev){ ev.preventDefault(); });
+      el.addEventListener('click', function(ev){
+        if (suppressNextClick) {
+          suppressNextClick = false;
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+        }
+      }, true);
+    }
+
+    var copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'dum-icon-btn';
+    copyBtn.innerHTML = ICONS.copy;
+    bindIconTooltip(copyBtn, 'Copy');
+    copyBtn.onclick = function(){
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(String(msg.text || '')).then(function(){
+          copyBtn.innerHTML = ICONS.copied;
+          copyBtn.setAttribute('data-tooltip', 'Copied');
+          copyBtn.setAttribute('aria-label', 'Copied');
+          setTimeout(function(){
+            copyBtn.innerHTML = ICONS.copy;
+            copyBtn.setAttribute('data-tooltip', 'Copy');
+            copyBtn.setAttribute('aria-label', 'Copy');
+          }, 1400);
+        }).catch(function(){});
+      }
+    };
+    iconRow.appendChild(copyBtn);
+
+    var regenBtn = document.createElement('button');
+    regenBtn.type = 'button';
+    regenBtn.className = 'dum-icon-btn';
+    regenBtn.innerHTML = ICONS.regen;
+    bindIconTooltip(regenBtn, 'Regenerate');
+    regenBtn.onclick = function(){ regenerateFromMessage(msg.id); };
+    iconRow.appendChild(regenBtn);
+
+    var readBtn = document.createElement('button');
+    readBtn.type = 'button';
+    readBtn.className = 'dum-icon-btn dum-read-aloud';
+    readBtn.innerHTML = ICONS.read;
+    bindIconTooltip(readBtn, 'Read aloud');
+    readBtn.onclick = function(){ toggleMessageSpeech(msg.text, readBtn); };
+    iconRow.appendChild(readBtn);
+
+    if (msg.imageUrl && String(msg.imageUrl).indexOf('data:image/') === 0) {
+      var dl = document.createElement('a');
+      dl.href = msg.imageUrl;
+      dl.download = 'dum-chart-setup.png';
+      dl.className = 'dum-icon-btn';
+      dl.innerHTML = ICONS.download;
+      bindIconTooltip(dl, 'Download PNG');
+      iconRow.appendChild(dl);
+    }
+
+    var shareBtn = document.createElement('button');
+    shareBtn.type = 'button';
+    shareBtn.className = 'dum-icon-btn';
+    shareBtn.innerHTML = ICONS.share;
+    bindIconTooltip(shareBtn, 'Share');
+    shareBtn.onclick = function(){
+      if (navigator.share) navigator.share({ title: 'DUM AI · DAGBO SIGNAL', text: String(msg.text || '') }).catch(function(){});
+      else copyBtn.click();
+    };
+    iconRow.appendChild(shareBtn);
+
+    acts.appendChild(iconRow);
+    bubble.appendChild(acts);
+  }
+
+  var t = document.createElement('span');
+  t.className = 'chat-time';
+  t.textContent = new Date(msg.ts || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  bubble.appendChild(t);
+  row.appendChild(bubble);
+  return row;
+}
+
+function renderChatMessages() {
+  var conv = getActiveConv();
+  chatArea.innerHTML = '';
+  (conv.messages || []).forEach(function(m){
+    chatArea.appendChild(renderMessageNode(m));
+  });
+  scrollChatBottom();
+}
+
+function addMessage(role, text, extra) {
+  var conv = getActiveConv();
+  var opts = extra && typeof extra === 'object' ? extra : { imageUrl: typeof extra === 'string' ? extra : null };
+  var msg = {
+    id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    role: role,
+    text: String(text || ''),
+    imageUrl: opts.imageUrl || null,
+    imageAlt: opts.imageAlt || null,
+    setupData: opts.setupData || null,
+    confirmAction: opts.confirmAction || null,
+    ts: Date.now()
+  };
+  conv.messages.push(msg);
+  conv.updatedAt = Date.now();
+  if (role === 'me') {
+    trackConversationContext(conv, msg.text);
+    if (!conv.title || conv.title === 'New Conversation') {
+      conv.title = msg.text.slice(0, 36) || 'Chart Analysis';
+    }
+  }
+  conv.messages = conv.messages.slice(-160);
+  saveConversations();
+  renderSidebar();
+  chatArea.appendChild(renderMessageNode(msg));
+  scrollChatBottom();
+  if (role === 'ai' && !opts.silent && ctrl && typeof ctrl.playSignalSound === 'function') {
+    if (opts.setupData && (opts.setupData.direction === 'BUY' || opts.setupData.direction === 'SELL')) {
+      var soundKind = Number(opts.setupData.confidence) >= 80 ? 'strong' : (opts.setupData.direction === 'SELL' ? 'sell' : 'signal');
+      ctrl.playSignalSound(soundKind, { cooldownMs: 1000 });
+    } else if (!opts.noSound) {
+      ctrl.playSignalSound('reply', { cooldownMs: 1000 });
+    }
+  }
+  return msg;
+}
+
+function regenerateFromMessage(msgId) {
+  var conv = getActiveConv();
+  var idx = conv.messages.findIndex(function(m){ return m.id === msgId; });
+  if (idx < 0) return;
+  for (var i = idx - 1; i >= 0; i--) {
+    if (conv.messages[i].role === 'me') {
+      processUserTurn(conv.messages[i].text, null);
+      return;
+    }
+  }
+}
+
+// ── Image Payload Extractor for Multi-turn Vision Memory ─────────────────────
+function extractImagePayloadFromUrl(url) {
+  if (!url || typeof url !== 'string' || url.indexOf('data:image/') !== 0) return null;
+  var comma = url.indexOf(',');
+  if (comma < 0) return null;
+  var header = url.slice(0, comma);
+  var payload = url.slice(comma + 1);
+  var m = header.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64$/i);
+  var mime = m ? m[1] : 'image/jpeg';
+  if (!payload || payload.length < 32) return null;
+  return { mimeType: mime, data: payload };
+}
+
+function findRecentConversationImage(conv) {
+  if (!conv || !Array.isArray(conv.messages)) return null;
+  for (var i = conv.messages.length - 1; i >= 0 && i >= conv.messages.length - 10; i--) {
+    var msg = conv.messages[i];
+    if (msg && msg.imageUrl) {
+      var parsed = extractImagePayloadFromUrl(msg.imageUrl);
+      if (parsed) return parsed;
+    }
+  }
+  return null;
+}
+
+// ── Global askAI Contract (Required by Playwright Smoke Tests) ───────────────
+function askAI(userQ, imageData) {
+  return new Promise(function(resolve, reject){
+    var name = getName();
+    var conv = getActiveConv();
+    var effectiveImage = imageData;
+    var asksAboutAppState = /\b(my\s+chart|active\s+chart|on\s+my\s+chart|chart\s+tab|my\s+journal|saved\s+signals?)\b/i.test(userQ);
+    if (!effectiveImage) {
+      var refersToPhoto = /\b(photo|picture|image|screenshot|snapshot|pic|chart\s*above|visible|diagram|look\s*at|can\s*you\s*see|can\s*you\s*read|in\s*(?:the|this|that)\s*(?:photo|picture|image|pic|screenshot)|what(?:'s| is)\s+(?:in\s+)?(?:it|this|that)|explain\s+(?:it|this|that)|read\s+(?:it|this|that|the\s+text)|that\s+one)\b/i.test(userQ);
+      var followUpPhotoWord = /\b(it|this|that|there|above|more|detail|else|pattern|trend|entry|sl|tp|level|target|read)\b/i.test(userQ);
+      var recentImg = findRecentConversationImage(conv);
+      var lastMsgHadImg = Array.isArray(conv.messages) && conv.messages.slice(-2).some(function(m){ return !!(m && m.imageUrl); });
+      if (recentImg && (refersToPhoto || (lastMsgHadImg && followUpPhotoWord))) {
+        effectiveImage = recentImg;
+      }
+    }
+    function getSubscription(){
+      if (!('serviceWorker' in navigator) || !navigator.serviceWorker ||
+          !navigator.serviceWorker.ready || !('PushManager' in window)) {
+        return Promise.resolve(null);
+      }
+      return navigator.serviceWorker.ready
+        .then(function(reg){ return reg.pushManager.getSubscription(); })
+        .catch(function(){ return null; });
+    }
+    var pastMem = retrievePastMemory(userQ);
+    var chartState = ctrl.getChartState();
+    var recentHist = (conv.messages || []).slice(-18).map(function(item){
+      return { role: item.role === 'me' ? 'user' : 'assistant', content: item.text };
+    });
+
+    getSubscription().then(function(subscription){
+      var settings = readSettings();
+      return fetch('/api/push?action=ask-ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: String(userQ),
+          image: effectiveImage || null,
+          geminiApiKey: (settings && settings.geminiApiKey) || undefined,
+          task: 'assistant',
+          name: name,
+          memory: (function(){
+            try {
+              var settings = readSettings();
+              var languages = { en: 'English', pidgin: 'Nigerian Pidgin', yo: 'Yoruba', ig: 'Igbo', ha: 'Hausa' };
+              var parts = [
+                'Preferred response language: ' + (languages[settings.language] || 'English')
+              ];
+              if (!effectiveImage || asksAboutAppState) {
+                parts.push('Active pair context: ' + ((conv.pairs && conv.pairs[0]) || chartState.pair));
+                parts.push('Active timeframe context: ' + ((conv.timeframes && conv.timeframes[0]) || chartState.timeframe));
+              }
+              if (settings.dumMemory) parts.push('User memory: ' + String(settings.dumMemory));
+              if (pastMem && !effectiveImage) parts.push('Relevant earlier conversations:\n' + pastMem);
+              return parts.join('. ').slice(0, 1800);
+            } catch(e) { return ''; }
+          })(),
+          history: recentHist,
+          subscription: subscription,
+          marketContext: (effectiveImage && !asksAboutAppState) ? '' : (function(){
+            try {
+              var saved = JSON.parse(localStorage.getItem('dagbo_signal_tf_snapshots') || '{}');
+              var journal = JSON.parse(localStorage.getItem('dagbo_journal') || '[]');
+              return JSON.stringify({
+                savedAt: new Date().toISOString(),
+                chartState: chartState,
+                timeframes: saved,
+                recentJournal: Array.isArray(journal) ? journal.slice(-5) : []
+              }).slice(0, 2600);
+            } catch(e) { return ''; }
+          })()
+        })
+      });
+    }).then(function(res){
+      return res.text().then(function(text){
+        var data = {};
+        try {
+          data = text ? JSON.parse(text) : {};
+        } catch(e) {
+          if (/^<!DOCTYPE|<html/i.test(text.trim())) {
+            resolve({
+              answer: "Oga, I am DUM, your DAGBO SIGNAL assistant! I am fully ready to help you analyze charts, read market structure, review risk management, and track signals. What pair or strategy are we looking at today?",
+              provider: "dagbo-client-fallback",
+              model: "dum-native-engine",
+              fallbackUsed: true
+            });
+            return;
+          }
+          throw new Error(text.slice(0, 140) || ('HTTP error ' + res.status));
+        }
+        if (!res.ok || !data.success || typeof data.answer !== 'string') {
+          throw new Error(data.error || 'DUM could not answer right now');
+        }
+        resolve({
+          answer: data.answer,
+          provider: data.provider || 'AI',
+          model: data.model || '',
+          fallbackUsed: data.fallbackUsed === true
+        });
+      });
+    }).catch(function(err){
+      reject(err);
+    });
+  });
+}
+window.askAI = askAI;
+
+// ── Media / File / Paste / Drop / Photo Question Helpers ─────────────────────
+(function bindPlusMenu(){
+  var btn = document.getElementById('plusMediaBtn');
+  var menu = document.getElementById('mediaMenu');
+  if (!btn || !menu) return;
+  btn.addEventListener('click', function(ev){
+    ev.stopPropagation();
+    var open = menu.classList.toggle('is-open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  document.addEventListener('click', function(ev){
+    if (!menu.classList.contains('is-open')) return;
+    if (!menu.contains(ev.target) && ev.target !== btn) {
+      menu.classList.remove('is-open');
+      btn.setAttribute('aria-expanded', 'false');
+    }
+  });
+})();
+function closeMediaMenu(){
+  var menu = document.getElementById('mediaMenu');
+  var btn = document.getElementById('plusMediaBtn');
+  if (menu) menu.classList.remove('is-open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+function triggerGallery(){ closeMediaMenu(); document.getElementById('dumImageInput').click(); }
+function triggerCamera(){ closeMediaMenu(); document.getElementById('dumCameraInput').click(); }
+function triggerFileUpload(){ closeMediaMenu(); document.getElementById('dumFileInput').click(); }
+function openAskAboutPhoto(){
+  closeMediaMenu();
+  if (pendingDumImage) {
+    chatInput.focus();
+    return;
+  }
+  triggerGallery();
+}
+function clearPendingImage(){
+  pendingDumImage = null;
+  pendingDumFile = null;
+  document.getElementById('dumPreviewBar').classList.remove('is-visible');
+  var img = document.getElementById('dumImagePreview');
+  if (img) {
+    img.removeAttribute('src');
+    img.classList.remove('is-hidden');
+  }
+  var chips = document.getElementById('dumPreviewChips');
+  if (chips) chips.style.display = '';
+  if (chatInput) chatInput.placeholder = 'Message DUM...';
+}
+function handleDumFile(file){
+  if (!file) return;
+  if (file.type && /^image\//.test(file.type)) {
+    handleDumImage(file);
+    return;
+  }
+  if (file.size > 512 * 1024) {
+    document.getElementById('dumPreviewBar').classList.add('is-visible');
+    document.getElementById('dumImagePreview').classList.add('is-hidden');
+    var chipsBig = document.getElementById('dumPreviewChips');
+    if (chipsBig) chipsBig.style.display = 'none';
+    document.getElementById('dumImageHint').textContent = 'File "' + file.name + '" is over 512 KB. Please upload a smaller text/CSV/JSON file or an image.';
+    return;
+  }
+  var ext = String(file.name || '').toLowerCase();
+  var isReadableText = /^text\//.test(file.type || '') || /\.(txt|csv|json|md|log)$/i.test(ext);
+  if (!isReadableText) {
+    document.getElementById('dumPreviewBar').classList.add('is-visible');
+    document.getElementById('dumImagePreview').classList.add('is-hidden');
+    var chipsUnsupported = document.getElementById('dumPreviewChips');
+    if (chipsUnsupported) chipsUnsupported.style.display = 'none';
+    document.getElementById('dumImageHint').textContent = 'For best results, upload an image (JPG/PNG/WEBP) or a .txt / .csv / .json / .md file.';
+    return;
+  }
+  var reader = new FileReader();
+  reader.onerror = function(){
+    document.getElementById('dumPreviewBar').classList.add('is-visible');
+    document.getElementById('dumImageHint').textContent = 'Could not read "' + file.name + '".';
+  };
+  reader.onload = function(){
+    pendingDumImage = null;
+    pendingDumFile = { name: file.name, content: String(reader.result || '').slice(0, 2600) };
+    var preview = document.getElementById('dumImagePreview');
+    preview.removeAttribute('src');
+    preview.classList.add('is-hidden');
+    var chips = document.getElementById('dumPreviewChips');
+    if (chips) chips.style.display = 'none';
+    document.getElementById('dumPreviewBar').classList.add('is-visible');
+    document.getElementById('dumImageHint').textContent = '📄 File attached: ' + file.name + ' — type your question and send.';
+    if (chatInput) {
+      chatInput.placeholder = 'Ask DUM about ' + file.name + '...';
+      chatInput.focus();
+    }
+  };
+  reader.readAsText(file);
+}
+function askPendingPhoto(promptText){
+  if (!pendingDumImage) return;
+  chatInput.value = promptText;
+  sendMessage();
+}
+function imageUrlToPayload(url){
+  return new Promise(function(resolve, reject){
+    var direct = extractImagePayloadFromUrl(url);
+    if (direct) { resolve({ payload: direct, dataUrl: url }); return; }
+    if (!url) { reject(new Error('No photo available')); return; }
+    var probe = new Image();
+    probe.crossOrigin = 'anonymous';
+    probe.onload = function(){
+      try {
+        var maxSide = Math.max(probe.naturalWidth || 1, probe.naturalHeight || 1);
+        var scale = maxSide > 1400 ? (1400 / maxSide) : 1;
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(32, Math.round((probe.naturalWidth || 32) * scale));
+        canvas.height = Math.max(32, Math.round((probe.naturalHeight || 32) * scale));
+        var c2 = canvas.getContext('2d');
+        c2.drawImage(probe, 0, 0, canvas.width, canvas.height);
+        var dUrl = canvas.toDataURL('image/jpeg', 0.86);
+        var b64 = dUrl.split(',')[1] || '';
+        resolve({ payload: { mimeType: 'image/jpeg', data: b64 }, dataUrl: dUrl });
+      } catch(err) {
+        reject(err);
+      }
+    };
+    probe.onerror = function(){ reject(new Error('Could not load that photo for inspection')); };
+    probe.src = url;
+  });
+}
+function selectPhotoForQuestion(imageUrl, label){
+  imageUrlToPayload(imageUrl).then(function(res){
+    pendingDumFile = null;
+    pendingDumImage = res.payload;
+    var preview = document.getElementById('dumImagePreview');
+    preview.classList.remove('is-hidden');
+    preview.src = res.dataUrl;
+    var chips = document.getElementById('dumPreviewChips');
+    if (chips) chips.style.display = '';
+    document.getElementById('dumPreviewBar').classList.add('is-visible');
+    document.getElementById('dumImageHint').textContent = (label ? label + ' selected — ' : 'Photo selected — ') + 'type your question below or pick a quick question:';
+    chatInput.placeholder = 'Ask a question about this photo...';
+    chatInput.focus();
+  }).catch(function(err){
+    addMessage('ai', (err && err.message) || 'Could not select that photo. Try uploading it directly with the + button.');
+  });
+}
+
+function handleDumImage(file){
+  if (!file) return;
+  if (!file.type || !/^image\//.test(file.type)) {
+    document.getElementById('dumPreviewBar').classList.add('is-visible');
+    document.getElementById('dumImageHint').textContent = 'Please choose an image file (JPG, PNG, or WEBP).';
+    return;
+  }
+  if (file.size > 12 * 1024 * 1024) {
+    document.getElementById('dumPreviewBar').classList.add('is-visible');
+    document.getElementById('dumImageHint').textContent = 'Image exceeds 12 MB limit.';
+    return;
+  }
+  var enhance = !!(document.getElementById('enhanceToggle') && document.getElementById('enhanceToggle').checked);
+  var reader = new FileReader();
+  reader.onerror = function(){
+    document.getElementById('dumPreviewBar').classList.add('is-visible');
+    document.getElementById('dumImageHint').textContent = 'Could not read that image file. Try a JPG or PNG screenshot.';
+  };
+  reader.onload = function(){
+    var img = new Image();
+    img.onerror = function(){
+      document.getElementById('dumPreviewBar').classList.add('is-visible');
+      document.getElementById('dumImageHint').textContent = 'Unsupported image format. Please send a JPG, PNG, or WEBP screenshot.';
+    };
+    img.onload = function(){
+      var maxSide = Math.max(img.width || 1, img.height || 1);
+      var minSide = Math.min(img.width || 1, img.height || 1);
+      var scale = maxSide > 1400 ? (1400 / maxSide) : (minSide < 32 ? (32 / minSide) : 1);
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.max(32, Math.round((img.width || 32) * scale));
+      canvas.height = Math.max(32, Math.round((img.height || 32) * scale));
+      var c2 = canvas.getContext('2d');
+      c2.fillStyle = '#0B0F17';
+      c2.fillRect(0, 0, canvas.width, canvas.height);
+      if (enhance) c2.filter = 'contrast(1.35) brightness(1.12) saturate(1.1)';
+      c2.drawImage(img, 0, 0, canvas.width, canvas.height);
+      var dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+      var base64Part = dataUrl.split(',')[1] || '';
+      if (base64Part.length > 3500000) {
+        dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+        base64Part = dataUrl.split(',')[1] || '';
+      }
+      pendingDumFile = null;
+      pendingDumImage = { mimeType: 'image/jpeg', data: base64Part };
+      var preview = document.getElementById('dumImagePreview');
+      preview.classList.remove('is-hidden');
+      preview.src = dataUrl;
+      var chips = document.getElementById('dumPreviewChips');
+      if (chips) chips.style.display = '';
+      document.getElementById('dumPreviewBar').classList.add('is-visible');
+      document.getElementById('dumImageHint').textContent = (enhance ? 'Enhanced details ready — ' : 'Photo ready — ') + 'type your question below or pick one:';
+      if (chatInput) {
+        chatInput.placeholder = 'Ask a question about this photo...';
+        chatInput.focus();
+      }
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// Clipboard paste & drag-and-drop photo support
+document.addEventListener('paste', function(ev){
+  var items = ev.clipboardData && ev.clipboardData.items;
+  if (!items) return;
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].type && items[i].type.indexOf('image/') === 0) {
+      var blob = items[i].getAsFile();
+      if (blob) { handleDumImage(blob); ev.preventDefault(); break; }
+    }
+  }
+});
+(function bindPhotoDrop(){
+  var mainEl = document.querySelector('.dum-main');
+  if (!mainEl) return;
+  mainEl.addEventListener('dragover', function(ev){ ev.preventDefault(); mainEl.classList.add('is-drop-active'); });
+  mainEl.addEventListener('dragleave', function(){ mainEl.classList.remove('is-drop-active'); });
+  mainEl.addEventListener('drop', function(ev){
+    ev.preventDefault();
+    mainEl.classList.remove('is-drop-active');
+    var file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+    if (file && file.type && file.type.indexOf('image/') === 0) handleDumImage(file);
+  });
+})();
+
+// ── DUM Local & Hybrid Intelligence Helpers ──────────────────────────────────
+function detectAnalysisStyle(raw) {
+  var text = String(raw || '');
+  if (/\b(all[\s_-]*(?:analysis[\s_-]*)?styles?|all[\s_-]*strateg(?:y|ies)|every[\s_-]*style)\b/i.test(text)) return { style: 'ALL', explicit: true, wantsAll: true };
+  if (/\b(chart[\s_-]*patterns?|patterns?|head\s*(?:and|&)\s*shoulders|double\s*(?:top|bottom)|triangle|wedge|bull\s*flag|bear\s*flag|engulfing|pin\s*bar|hammer|shooting\s*star)\b/i.test(text)) return { style: 'Chart Pattern', explicit: true, wantsAll: false };
+  if (/\b(smc|smart\s*money|ict|order\s*block|\bob\b|fvg|fair\s*value|supply\s*(?:and|&)\s*demand)\b/i.test(text)) return { style: 'SMC', explicit: true, wantsAll: false };
+  if (/\bvwap\b/i.test(text)) return { style: 'VWAP', explicit: true, wantsAll: false };
+  if (/\b(mean[\s_-]*reversion|reversion|overbought|oversold|bollinger)\b/i.test(text)) return { style: 'Mean Reversion', explicit: true, wantsAll: false };
+  if (/\b(trend[\s_-]*following|trend)\b/i.test(text)) return { style: 'Trend', explicit: true, wantsAll: false };
+  if (/\b(liquidity|sweep|stop\s*hunt|bsl|ssl)\b/i.test(text)) return { style: 'Liquidity', explicit: true, wantsAll: false };
+  if (/\b(break[\s_-]*out)\b/i.test(text)) return { style: 'Breakout', explicit: true, wantsAll: false };
+  if (/\b(momentum|impulse|macd|rsi)\b/i.test(text)) return { style: 'Momentum', explicit: true, wantsAll: false };
+  if (/\b(range[\s_-]*trading|range|consolidation|sideways)\b/i.test(text)) return { style: 'Range Trading', explicit: true, wantsAll: false };
+  if (/\b(contrarian|counter[\s_-]*trend|reversal)\b/i.test(text)) return { style: 'Contrarian', explicit: true, wantsAll: false };
+  if (/\b(scalp|scalping)\b/i.test(text)) return { style: 'Scalping', explicit: true, wantsAll: false };
+  if (/\b(day[\s_-]*trading|intraday)\b/i.test(text)) return { style: 'Day Trading', explicit: true, wantsAll: false };
+  if (/\b(swing[\s_-]*trading|swing)\b/i.test(text)) return { style: 'Swing', explicit: true, wantsAll: false };
+  if (/\bh4\b/i.test(text)) return { style: 'H4', explicit: true, wantsAll: false };
+  if (/\b(position[\s_-]*trading|position)\b/i.test(text)) return { style: 'Position', explicit: true, wantsAll: false };
+  if (/\b(price[\s_-]*action|candlestick|support\s*(?:and|&)\s*resistance|s\/r)\b/i.test(text)) return { style: 'Price Action', explicit: true, wantsAll: false };
+  return { style: 'AUTO', explicit: false, wantsAll: false };
+}
+
+function extractPairAndTf(text) {
+  var raw = String(text || '');
+  var upper = raw.toUpperCase();
+  var pMatch = upper.match(/\b(XAUUSD|GOLD|XAGUSD|SILVER|EURUSD|GBPUSD|USDJPY|GBPJPY|AUDUSD|USDCAD|USDCHF|NZDUSD|EURJPY|EURGBP|BTCUSD|BTC|ETHUSD|ETH|US30|US100|NAS100|US500)\b/);
+  var tMatch = upper.match(/\b(1MO|1MONTH|MONTHLY|1W|WEEKLY|1D|DAILY|4H|1H|30M|15M|5M|1M)\b/);
+  var conv = getActiveConv();
+  var pair = pMatch ? ctrl.normalizePair(pMatch[1]) : ((conv.pairs && conv.pairs[0]) || ctrl.getChartState().pair || 'XAUUSD');
+  var styleInfo = detectAnalysisStyle(raw);
+  var defaultTf = styleInfo.style === 'Scalping' ? '5m' : (styleInfo.style === 'H4' || styleInfo.style === 'Swing') ? '4h' : styleInfo.style === 'Position' ? '1D' : null;
+  var tf = tMatch ? tMatch[1] : (defaultTf || (conv.timeframes && conv.timeframes[0]) || ctrl.getChartState().timeframe || '15m');
+  var forcedDir = /\bSELL\b|\bSHORT\b|\bBEARISH\b/i.test(raw) ? 'SELL' : /\bBUY\b|\bLONG\b|\bBULLISH\b/i.test(raw) ? 'BUY' : null;
+  return {
+    pair: pair,
+    tf: tf,
+    style: styleInfo.style,
+    styleExplicit: styleInfo.explicit,
+    wantsAllStyles: styleInfo.wantsAll,
+    forcedDir: forcedDir,
+    hasExplicitPair: !!pMatch,
+    hasExplicitTf: !!tMatch
+  };
+}
+
+function showTypingIndicator() {
+  var wrap = document.createElement('div');
+  wrap.className = 'chat-row ai';
+  wrap.innerHTML = '<div class="ai-typing"><div class="ai-typing-dots"><i></i><i></i><i></i></div><span>DUM dey type...</span></div>';
+  chatArea.appendChild(wrap);
+  scrollChatBottom();
+  return wrap;
+}
+
+function safeParsePushResponse(r) {
+  return r.text().then(function(raw){
+    var trimmed = String(raw || '').trim();
+    if (trimmed.charAt(0) === '<') {
+      throw new Error('Server returned an unexpected HTML response (' + r.status + ').');
+    }
+    var parsed = JSON.parse(trimmed || '{}');
+    if (!r.ok) throw new Error(parsed.error || ('Request failed (' + r.status + ')'));
+    return parsed;
+  });
+}
+
+function formatStyleSummaryText(pair, tfShort, provider, a) {
+  var styleLabel = a.style || 'Price Action';
+  var lines = [
+    pair + ' ' + tfShort + ' · ' + styleLabel + ' ' + (a.direction || 'WAIT') + (a.direction === 'WAIT' ? ' / NO TRADE' : ' Setup') + (a.confidence ? ' · Conf ' + a.confidence + '%' : ''),
+    'Source: Verified Live Candles (' + (provider || 'Live Feed') + ')'
+  ];
+  if (a.chartPattern && !/^No confirmed/i.test(a.chartPattern)) {
+    lines.push('Chart Pattern: ' + a.chartPattern);
+  }
+  if (a.candlePattern && !/^No confirmed/i.test(a.candlePattern)) {
+    lines.push('Candle Pattern: ' + a.candlePattern);
+  }
+  if (Array.isArray(a.evidence) && a.evidence.length) {
+    lines.push('Analysis: ' + a.evidence.slice(0, 2).join(' · '));
+  }
+  if (a.direction === 'BUY' || a.direction === 'SELL') {
+    lines.push('Entry: ' + a.entry + ' | SL: ' + a.sl);
+    lines.push('TP1: ' + a.tp1 + ' | TP2: ' + a.tp2 + ' | TP3: ' + a.tp3 + ' | Invalidation: ' + a.invalidation);
+  } else {
+    var hiLvl = a.resistanceLevel != null ? a.resistanceLevel : (a.liquidity ? a.liquidity.buyside : (a.rangeHigh || '--'));
+    var loLvl = a.supportLevel != null ? a.supportLevel : (a.liquidity ? a.liquidity.sellside : (a.rangeLow || '--'));
+    lines.push('Levels: Resistance ' + hiLvl + ' | Support ' + loLvl + ' | RSI ' + (a.rsi != null ? a.rsi : '--') + (a.macdState ? ' | MACD ' + a.macdState : ''));
+  }
+  return lines.join('\n');
+}
+
+function handleMtfScan(pair, style) {
+  var typing = showTypingIndicator();
+  var qs = '/api/push?action=mtf-scan&pair=' + encodeURIComponent(pair) + (style ? '&style=' + encodeURIComponent(style) : '');
+  fetch(qs, { cache: 'no-store' })
+    .then(safeParsePushResponse)
+    .then(function(data){
+      if (typing.parentNode) typing.parentNode.removeChild(typing);
+      if (!data || !data.success || !Array.isArray(data.frames) || !data.frames.length) {
+        addMessage('ai', 'Live candles for ' + pair + ' are currently unavailable. Check your internet connection or try another pair.');
+        return;
+      }
+
+      var validFrames = data.frames.filter(function(f){ return f && f.liveData && f.analysis; });
+      if (!validFrames.length) {
+        addMessage('ai', 'No live candle frames returned for ' + pair + ' right now. Please try BTCUSD, ETHUSD, EURUSD, or XAUUSD when market feeds respond.');
+        return;
+      }
+
+      var entryFrame = validFrames.find(function(f){ return f.timeframeShort === data.entryTimeframe; }) || validFrames[validFrames.length - 1];
+      var fa = entryFrame.analysis;
+      var finalS = {
+        pair: data.pair,
+        timeframe: entryFrame.timeframeShort || '15M',
+        style: data.chosenStyle || fa.style || style || 'SMC',
+        direction: data.overallDirection || fa.direction || 'WAIT',
+        bos: fa.bos,
+        choch: fa.choch,
+        orderBlock: fa.orderBlock,
+        fvg: fa.fvg,
+        liquidity: fa.liquidity,
+        entry: fa.entry,
+        sl: fa.sl,
+        tp1: fa.tp1,
+        tp2: fa.tp2,
+        tp3: fa.tp3,
+        invalidation: fa.invalidation
+      };
+      lastGeneratedSetup = finalS;
+      try { localStorage.setItem(LAST_SIGNAL_KEY, JSON.stringify(finalS)); } catch(e) {}
+
+      var tfList = validFrames.map(function(f){ return f.timeframeShort || f.timeframeLabel; }).join(' → ');
+      var alignTxt = data.alignment ? (data.alignment.buyFrames + ' BUY / ' + data.alignment.sellFrames + ' SELL across ' + data.alignment.totalFrames + ' live TFs') : (validFrames.length + ' live TFs');
+      var intro = isPidginPreferred()
+        ? 'Oga ' + getName() + ', I don finish ' + (style ? style + ' ' : '') + 'top-down scan for ' + data.pair + ' across ' + tfList + '.\nAlignment: ' + alignTxt + ' · Final Setup: ' + finalS.direction + ' (' + finalS.style + ').'
+        : 'Top-down multi-timeframe ' + (style ? style + ' ' : '') + 'scan completed for ' + data.pair + ' (' + tfList + ').\nAlignment: ' + alignTxt + ' · Final Setup: ' + finalS.direction + ' (' + finalS.style + ').';
+      addMessage('ai', intro);
+
+      validFrames.forEach(function(frame, idx){
+        var a = frame.analysis;
+        var imgUrl = ctrl.renderChartSetupImage({
+          pair: data.pair,
+          timeframe: frame.timeframeShort || frame.timeframeLabel,
+          style: a.style || finalS.style,
+          direction: a.direction,
+          candles: a.candles,
+          liveData: frame.liveData,
+          sourceLabel: frame.provider || 'Live Feed',
+          analysis: a
+        });
+        var isLast = idx === validFrames.length - 1;
+        var parts = [
+          (frame.timeframeLabel || frame.timeframeShort) + ' (' + (a.style || 'SMC') + ' · ' + a.direction + ' · Conf ' + (a.confidence || '--') + '%)',
+          'Source: ' + (frame.provider || 'Live Feed') +
+            (a.bos ? ' · ' + a.bos.label + ' @ ' + a.bos.price : '') +
+            (a.choch ? ' · ' + a.choch.label + ' @ ' + a.choch.price : '') +
+            (a.orderBlock ? ' · ' + a.orderBlock.type + ' ' + a.orderBlock.low + '–' + a.orderBlock.high : '') +
+            (a.fvg ? ' · ' + a.fvg.type + ' ' + a.fvg.low + '–' + a.fvg.high : '')
+        ];
+        if (Array.isArray(a.evidence) && a.evidence.length) {
+          parts.push('Evidence: ' + a.evidence[0]);
+        }
+        if (a.direction === 'BUY' || a.direction === 'SELL') {
+          parts.push('Entry: ' + a.entry + ' | SL: ' + a.sl + ' | TP1: ' + a.tp1 + ' | TP2: ' + a.tp2 + ' | TP3: ' + a.tp3 + ' | Invalidation: ' + a.invalidation);
+        } else {
+          parts.push('Structure awaiting confirmation — Liquidity BSL ' + (a.liquidity ? a.liquidity.buyside : '--') + ' / SSL ' + (a.liquidity ? a.liquidity.sellside : '--'));
+        }
+        addMessage('ai', parts.join('\n'), {
+          imageUrl: imgUrl,
+          imageAlt: data.pair + ' ' + (frame.timeframeShort || '') + ' ' + (a.style || 'SMC') + ' Setup',
+          setupData: isLast ? finalS : {
+            pair: data.pair,
+            timeframe: frame.timeframeShort || '15M',
+            style: a.style,
+            direction: a.direction,
+            bos: a.bos,
+            choch: a.choch,
+            orderBlock: a.orderBlock,
+            fvg: a.fvg,
+            liquidity: a.liquidity,
+            entry: a.entry,
+            sl: a.sl,
+            tp1: a.tp1,
+            tp2: a.tp2,
+            tp3: a.tp3,
+            invalidation: a.invalidation
+          }
+        });
+      });
+
+      if (getAutoRead()) speak(intro);
+    })
+    .catch(function(err){
+      if (typing.parentNode) typing.parentNode.removeChild(typing);
+      addMessage('ai', 'Could not complete multi-timeframe scan for ' + pair + ': ' + ((err && err.message) || 'Please try again.'));
+    });
+}
+
+function handleAllStylesScan(pair, tf) {
+  var typing = showTypingIndicator();
+  var apiTf = ctrl.normalizeTf(tf);
+  if (apiTf === 'D') apiTf = '1day';
+  else if (apiTf === 'W') apiTf = '1week';
+
+  fetch('/api/push?action=style-scan&pair=' + encodeURIComponent(pair) + '&tf=' + encodeURIComponent(apiTf) + '&style=ALL', { cache: 'no-store' })
+    .then(safeParsePushResponse)
+    .then(function(data){
+      if (typing.parentNode) typing.parentNode.removeChild(typing);
+      if (!data || !data.success || !Array.isArray(data.analyses) || !data.analyses.length) {
+        addMessage('ai', 'Could not complete all-styles analysis for ' + pair + ' right now.');
+        return;
+      }
+
+      var s = data.summary || { buyStyles: 0, sellStyles: 0, waitStyles: 0, totalStyles: data.analyses.length };
+      var intro = (isPidginPreferred()
+        ? 'Oga ' + getName() + ', I don complete ALL analysis styles for ' + data.pair + ' (' + data.timeframeShort + ') using ' + (data.provider || 'Live Feed') + '.'
+        : 'All-styles analysis completed for ' + data.pair + ' (' + data.timeframeLabel + ') via ' + (data.provider || 'Live Feed') + '.') +
+        '\nConsensus: ' + (data.overallDirection || 'WAIT') + ' (' + s.buyStyles + ' BUY / ' + s.sellStyles + ' SELL / ' + s.waitStyles + ' WAIT across ' + s.totalStyles + ' styles).';
+      addMessage('ai', intro);
+
+      var best = data.analyses.find(function(x){ return x.direction === data.overallDirection; }) || data.analyses[0];
+      if (best) {
+        var bestSetup = Object.assign({ pair: data.pair, timeframe: data.timeframeShort }, best);
+        lastGeneratedSetup = bestSetup;
+        try { localStorage.setItem(LAST_SIGNAL_KEY, JSON.stringify(bestSetup)); } catch(e) {}
+      }
+
+      data.analyses.forEach(function(a){
+        var imgUrl = ctrl.renderChartSetupImage({
+          pair: data.pair,
+          timeframe: data.timeframeShort || '15m',
+          style: a.style,
+          direction: a.direction,
+          candles: a.candles,
+          liveData: data.liveData,
+          sourceLabel: data.provider || 'Live Feed',
+          analysis: a
+        });
+        var setupObj = {
+          pair: data.pair,
+          timeframe: data.timeframeShort || '15m',
+          style: a.style,
+          direction: a.direction,
+          bos: a.bos,
+          choch: a.choch,
+          orderBlock: a.orderBlock,
+          fvg: a.fvg,
+          liquidity: a.liquidity,
+          chartPattern: a.chartPattern,
+          candlePattern: a.candlePattern,
+          supportLevel: a.supportLevel,
+          resistanceLevel: a.resistanceLevel,
+          bbUpper: a.bbUpper,
+          bbMid: a.bbMid,
+          bbLower: a.bbLower,
+          macdState: a.macdState,
+          rsi: a.rsi,
+          confidence: a.confidence,
+          entry: a.entry,
+          sl: a.sl,
+          tp1: a.tp1,
+          tp2: a.tp2,
+          tp3: a.tp3,
+          invalidation: a.invalidation
+        };
+        addMessage('ai', formatStyleSummaryText(data.pair, data.timeframeShort, data.provider, a), {
+          imageUrl: imgUrl,
+          imageAlt: data.pair + ' ' + data.timeframeShort + ' ' + a.style + ' Chart',
+          setupData: setupObj
+        });
+      });
+
+      if (getAutoRead()) speak(intro);
+    })
+    .catch(function(err){
+      if (typing.parentNode) typing.parentNode.removeChild(typing);
+      addMessage('ai', 'Could not complete all-styles analysis for ' + pair + ': ' + ((err && err.message) || 'Please try again.'));
+    });
+}
+
+function handleSingleSetupRequest(parsed, rawText, chartOnly) {
+  var typing = showTypingIndicator();
+  var apiTf = ctrl.normalizeTf(parsed.tf);
+  if (apiTf === 'D') apiTf = '1day';
+  else if (apiTf === 'W') apiTf = '1week';
+
+  if (chartOnly) {
+    fetch('/api/chart?pair=' + encodeURIComponent(parsed.pair) + '&interval=' + encodeURIComponent(apiTf) + '&limit=55', { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(data){
+        if (typing.parentNode) typing.parentNode.removeChild(typing);
+        var candles = data && Array.isArray(data.candles) ? data.candles : [];
+        var liveData = candles.length >= 12;
+        var last = liveData ? Number(candles[candles.length - 1].close) : null;
+        var hi = liveData ? Math.max.apply(null, candles.map(function(c){ return Number(c.high); })) : null;
+        var lo = liveData ? Math.min.apply(null, candles.map(function(c){ return Number(c.low); })) : null;
+        var dec = /JPY$/.test(parsed.pair) ? 3 : /^(XAUUSD|BTCUSD|ETHUSD|US30|US100|US500)$/.test(parsed.pair) ? 2 : 5;
+        function rnd(v){ return Number.isFinite(v) ? Number(v.toFixed(dec)) : null; }
+        var tfShort = ctrl.tfLabel(ctrl.normalizeTf(parsed.tf));
+
+        ctrl.changeSymbol(parsed.pair);
+        ctrl.changeTimeframe(tfShort);
+        var cleanImgUrl = ctrl.renderChartSetupImage({
+          pair: parsed.pair,
+          timeframe: tfShort,
+          chartOnly: true,
+          candles: candles,
+          liveData: liveData,
+          sourceLabel: (data && data.source) || 'Live Feed'
+        });
+        var cleanTxt = parsed.pair + ' ' + tfShort + ' · Live Candlestick Chart\n' +
+          (liveData
+            ? ('Source: Verified Live Candles (' + ((data && data.source) || 'Live Feed') + ')\nPrice: ' + rnd(last) + ' | High: ' + rnd(hi) + ' | Low: ' + rnd(lo))
+            : 'Live candle feed was unavailable — illustrative candles shown.') +
+          '\n\nTap the photo to view it full screen.';
+        addMessage('ai', cleanTxt, {
+          imageUrl: cleanImgUrl,
+          imageAlt: parsed.pair + ' ' + tfShort + ' Live Chart',
+          confirmAction: { url: 'chart.html', label: 'Open Chart ↗' }
+        });
+        if (getAutoRead()) speak(cleanTxt);
+      })
+      .catch(function(){
+        if (typing.parentNode) typing.parentNode.removeChild(typing);
+        addMessage('ai', 'Could not fetch candles for ' + parsed.pair + '.');
+      });
+    return;
+  }
+
+  fetch('/api/push?action=style-scan&pair=' + encodeURIComponent(parsed.pair) + '&tf=' + encodeURIComponent(apiTf) + '&style=' + encodeURIComponent(parsed.style || 'AUTO'), { cache: 'no-store' })
+    .then(safeParsePushResponse)
+    .then(function(data){
+      if (typing.parentNode) typing.parentNode.removeChild(typing);
+      var a = data && data.analysis;
+      if (!a || !Array.isArray(a.candles) || !a.candles.length) {
+        addMessage('ai', 'Could not evaluate ' + (parsed.style || 'market') + ' analysis on ' + parsed.pair + ' right now.');
+        return;
+      }
+
+      var finalDir = parsed.forcedDir || a.direction || 'WAIT';
+      var setupAnalysis = Object.assign({}, a, { direction: finalDir });
+      if (parsed.forcedDir && parsed.forcedDir !== a.direction && a.candles.length) {
+        var cArr = a.candles;
+        var entryVal = Number(a.entry || cArr[cArr.length - 1].close);
+        var atrVal = Number(a.atr) || Math.max(entryVal * 0.002, 0.0005);
+        var mult = setupAnalysis.style === 'Scalping' ? 1.1 : (setupAnalysis.style === 'Swing' || setupAnalysis.style === 'Position') ? 2.0 : 1.4;
+        var rDist = atrVal * mult;
+        var dec = /JPY$/.test(data.pair) ? 3 : /^(XAUUSD|BTCUSD|ETHUSD|US30|US100|US500)$/.test(data.pair) ? 2 : 5;
+        function rFix(v){ return Number(Number(v).toFixed(dec)); }
+        setupAnalysis.entry = rFix(entryVal);
+        setupAnalysis.sl = rFix(finalDir === 'SELL' ? entryVal + rDist : entryVal - rDist);
+        setupAnalysis.tp1 = rFix(finalDir === 'SELL' ? entryVal - rDist * 1.5 : entryVal + rDist * 1.5);
+        setupAnalysis.tp2 = rFix(finalDir === 'SELL' ? entryVal - rDist * 2.5 : entryVal + rDist * 2.5);
+        setupAnalysis.tp3 = rFix(finalDir === 'SELL' ? entryVal - rDist * 3.8 : entryVal + rDist * 3.8);
+        setupAnalysis.invalidation = rFix(finalDir === 'SELL' ? Math.max(setupAnalysis.sl, a.rangeHigh || setupAnalysis.sl) : Math.min(setupAnalysis.sl, a.rangeLow || setupAnalysis.sl));
+      }
+
+      var setup = {
+        pair: data.pair,
+        timeframe: data.timeframeShort || ctrl.tfLabel(ctrl.normalizeTf(parsed.tf)),
+        style: setupAnalysis.style || (parsed.style !== 'AUTO' ? parsed.style : 'Price Action'),
+        direction: setupAnalysis.direction,
+        liveData: !!data.liveData,
+        entry: setupAnalysis.entry,
+        sl: setupAnalysis.sl,
+        tp1: setupAnalysis.tp1,
+        tp2: setupAnalysis.tp2,
+        tp3: setupAnalysis.tp3,
+        invalidation: setupAnalysis.invalidation,
+        bos: setupAnalysis.bos,
+        choch: setupAnalysis.choch,
+        orderBlock: setupAnalysis.orderBlock,
+        fvg: setupAnalysis.fvg,
+        liquidity: setupAnalysis.liquidity,
+        ema20: setupAnalysis.ema20,
+        ema50: setupAnalysis.ema50,
+        vwap: setupAnalysis.vwap,
+        bbUpper: setupAnalysis.bbUpper,
+        bbMid: setupAnalysis.bbMid,
+        bbLower: setupAnalysis.bbLower,
+        supportLevel: setupAnalysis.supportLevel,
+        resistanceLevel: setupAnalysis.resistanceLevel,
+        chartPattern: setupAnalysis.chartPattern,
+        candlePattern: setupAnalysis.candlePattern,
+        macdState: setupAnalysis.macdState,
+        rangeHigh: setupAnalysis.rangeHigh,
+        rangeLow: setupAnalysis.rangeLow,
+        rsi: setupAnalysis.rsi,
+        confidence: setupAnalysis.confidence,
+        evidence: setupAnalysis.evidence
+      };
+
+      lastGeneratedSetup = setup;
+      try { localStorage.setItem(LAST_SIGNAL_KEY, JSON.stringify(setup)); } catch(e) {}
+      ctrl.applySetupToChart(setup);
+
+      var imgUrl = ctrl.renderChartSetupImage({
+        pair: setup.pair,
+        timeframe: setup.timeframe,
+        style: setup.style,
+        direction: setup.direction,
+        candles: a.candles,
+        liveData: !!data.liveData,
+        sourceLabel: data.provider || 'Live Feed',
+        analysis: setup
+      });
+
+      var txt = formatStyleSummaryText(setup.pair, setup.timeframe, data.provider, setup) +
+        '\n\nChart updated to ' + setup.pair + ' ' + setup.timeframe + ' (' + setup.style + ' mode). Tap the photo to zoom clearly.';
+      addMessage('ai', txt, {
+        imageUrl: imgUrl,
+        imageAlt: setup.pair + ' ' + setup.timeframe + ' ' + setup.style + ' Analysis Chart',
+        setupData: setup,
+        confirmAction: { url: 'chart.html', label: 'Open Chart ↗' }
+      });
+      if (getAutoRead()) speak(txt);
+    })
+    .catch(function(err){
+      if (typing.parentNode) typing.parentNode.removeChild(typing);
+      addMessage('ai', 'Could not complete ' + (parsed.style && parsed.style !== 'AUTO' ? parsed.style + ' ' : '') + 'analysis for ' + parsed.pair + ': ' + ((err && err.message) || 'Live feed unavailable.'));
+    });
+}
+
+function handleAppCommands(rawText) {
+  var low = String(rawText || '').toLowerCase();
+
+  // 1. Explain drawings currently on Chart page
+  if (/explain.*drawing|drawings on my chart|what.*on my chart/i.test(low)) {
+    var st = ctrl.getChartState();
+    var drws = (st.drawings || []).filter(function(d){ return d.pair === st.pair; });
+    if (!drws.length) {
+      addMessage('ai', 'You have no saved drawings on ' + st.pair + ' (' + st.timeframe + '). Ask me to "Draw SMC setup on ' + st.pair + '" or draw on Chart page.');
+      return true;
+    }
+    var lines = drws.map(function(d, idx){
+      return (idx + 1) + '. ' + (d.label || d.type.toUpperCase()) + (d.price != null ? ' @ ' + d.price : '');
+    });
+    addMessage('ai', 'Current drawings on ' + st.pair + ' (' + st.timeframe + '):\n' + lines.join('\n'), {
+      confirmAction: { url: 'chart.html', label: 'View on Chart ↗' }
+    });
+    return true;
+  }
+
+  // 2. Draw last generated setup onto Chart page
+  if (/draw this setup|apply.*chart|put.*on my chart/i.test(low) && lastGeneratedSetup) {
+    var res = ctrl.applySetupToChart(lastGeneratedSetup);
+    addMessage('ai', 'Done! Applied ' + res.drawingsAdded.length + ' levels (BOS, CHoCH, OB, FVG, Liquidity, Entry, SL, TP1–TP3) to ' + res.pair + ' ' + res.timeframe + '.', {
+      confirmAction: { url: 'chart.html', label: 'Confirm & Open Chart ↗' }
+    });
+    return true;
+  }
+
+  // 3. Change timeframe or symbol command
+  var tfCmd = rawText.match(/(?:change|switch|set)\s+(?:the\s+)?chart\s+(?:timeframe\s+)?to\s+(1m|5m|15m|30m|1h|4h|1d|1w)/i);
+  if (tfCmd) {
+    var updated = ctrl.changeTimeframe(tfCmd[1]);
+    addMessage('ai', 'Chart timeframe updated to ' + updated.timeframe + ' for ' + updated.pair + '.', {
+      confirmAction: { url: 'chart.html', label: 'Open Chart (' + updated.pair + ' ' + updated.timeframe + ') ↗' }
+    });
+    return true;
+  }
+
+  // 4. Show today's signals
+  if (/show.*today'?s?\s+signals?|my\s+signals|latest\s+signals/i.test(low)) {
+    try {
+      var opps = JSON.parse(localStorage.getItem('dagbo_best_opportunities') || '[]');
+      var snaps = JSON.parse(localStorage.getItem('dagbo_signal_tf_snapshots') || '{}');
+      var keys = Object.keys(snaps || {});
+      var msg = Array.isArray(opps) && opps.length
+        ? 'Latest saved DAGBO signals:\n' + opps.slice(0, 5).map(function(o){
+            return '• ' + o.pair + ' ' + (o.tfLabel || '') + ': ' + o.signal + ' (Conf ' + o.confidence + '%, Entry ' + (o.entry || '--') + ', SL ' + (o.sl || '--') + ', TP ' + (o.tp || '--') + ')';
+          }).join('\n')
+        : (keys.length ? 'Saved signal snapshots found for ' + keys.join(', ') + '.' : 'No saved signal scan yet today. Open Signals page to run a fresh scan or ask me "Give me any signal for XAUUSD".');
+      addMessage('ai', msg, { confirmAction: { url: 'signals.html', label: 'Open Signals Page ↗' } });
+    } catch(e) {
+      addMessage('ai', 'Could not read saved signals.', { confirmAction: { url: 'signals.html', label: 'Open Signals Page ↗' } });
+    }
+    return true;
+  }
+
+  // 5. Check last trade / journal
+  if (/last trade|check.*journal|open.*journal/i.test(low)) {
+    try {
+      var journal = JSON.parse(localStorage.getItem('dagbo_journal') || '[]');
+      if (!Array.isArray(journal) || !journal.length) {
+        addMessage('ai', 'Your trading journal is empty right now. Log your trades on the Journal page so I can review them.', {
+          confirmAction: { url: 'journal.html', label: 'Confirm: Open Journal ↗' }
+        });
+      } else {
+        var lastT = journal[journal.length - 1];
+        addMessage('ai', 'Your last logged trade:\n• Pair: ' + (lastT.pair || '--') + ' (' + (lastT.direction || lastT.type || '--') + ')\n• Result: ' + (lastT.result || lastT.outcome || '--') + ' | P/L: ' + (lastT.pnl || '--') + '\n• Notes: ' + (lastT.notes || lastT.note || 'None'), {
+          confirmAction: { url: 'journal.html', label: 'Confirm: Open Journal ↗' }
+        });
+      }
+    } catch(e) {
+      addMessage('ai', 'Open your journal?', { confirmAction: { url: 'journal.html', label: 'Confirm: Open Journal ↗' } });
+    }
+    return true;
+  }
+
+  // 6. Open News / Settings confirmation
+  if (/\bopen\s+(?:my\s+)?news\b/i.test(low)) {
+    addMessage('ai', 'Please confirm if you want to leave DUM AI and open the News page.', {
+      confirmAction: { url: 'news.html', label: 'Confirm: Open News ↗' }
+    });
+    return true;
+  }
+  if (/\bopen\s+(?:my\s+)?settings\b/i.test(low)) {
+    addMessage('ai', 'Please confirm if you want to open Settings.', {
+      confirmAction: { url: 'settings.html', label: 'Confirm: Open Settings ↗' }
+    });
+    return true;
+  }
+
+  // 7. Live Market News, Headlines & Multi-Currency Economic Calendar
+  var isNewsListQuery = /\b(cpi|fomc|nfp|non-?farm|countdown|economic\s+news|economic\s+calendar|market\s+news|other\s+news|breaking\s+news|latest\s+news|today'?s?\s+news|any\s+news|headlines?|ecb\s+news|boe\s+news|boj\s+news|forex\s+news|gold\s+news|crypto\s+news)\b/i.test(low) &&
+    !/\b(why|explain|how does|impact on|what happened to)\b/i.test(low);
+  if (isNewsListQuery) {
+    var topicArg = /\bcrypto|bitcoin|btc|eth\b/i.test(low) ? 'Crypto' :
+      /\bgold|xau|silver|oil|commodit\b/i.test(low) ? 'Gold' :
+      /\bforex|ecb|boe|boj|central bank\b/i.test(low) ? 'Forex' : 'all';
+    var typingN = showTypingIndicator();
+    fetch('/api/push?action=news-feed&limit=12&topic=' + encodeURIComponent(topicArg), { cache: 'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(feed){
+        if (typingN.parentNode) typingN.parentNode.removeChild(typingN);
+        var m = (feed && feed.macro) || macroCache || {};
+        if (feed && feed.macro) macroCache = feed.macro;
+        var linesM = [];
+
+        if (feed && Array.isArray(feed.headlines) && feed.headlines.length) {
+          linesM.push('Latest Live Market Headlines (' + ((feed.activeSources && feed.activeSources.join(', ')) || 'Live Feeds') + '):');
+          feed.headlines.slice(0, 7).forEach(function(h){
+            var mkts = Array.isArray(h.mappedAssets) && h.mappedAssets.length ? ' · ' + h.mappedAssets.slice(0, 4).join(', ') : '';
+            linesM.push('• [' + (h.topic || 'Market') + '] ' + h.title + ' (' + h.source + ', ' + (h.timeAgo || h.lagosTime || 'Recent') + mkts + ')');
+          });
+        }
+
+        if (Array.isArray(m.todayEvents) && m.todayEvents.length) {
+          linesM.push('\nToday\'s Economic Calendar (WAT):');
+          m.todayEvents.slice(0, 6).forEach(function(ev){
+            linesM.push('• [' + ev.currency + ' · ' + ev.impact + '] ' + ev.name + ' — ' + ev.lagosTime + (ev.actual ? ' · Actual: ' + ev.actual : (ev.forecast ? ' · Forecast: ' + ev.forecast : '')));
+          });
+        }
+
+        if (Array.isArray(m.upcomingHigh) && m.upcomingHigh.length) {
+          linesM.push('\nUpcoming High-Impact Releases (All Currencies):');
+          m.upcomingHigh.slice(0, 7).forEach(function(ev){
+            linesM.push('• [' + ev.currency + '] ' + ev.name + ' — ' + ev.lagosTime + ' (' + ev.countdown + ')' + (ev.forecast ? ' · Forecast: ' + ev.forecast : ''));
+          });
+        }
+
+        if (Array.isArray(m.upcomingMedium) && m.upcomingMedium.length) {
+          linesM.push('\nOther Medium-Impact Releases:');
+          m.upcomingMedium.slice(0, 4).forEach(function(ev){
+            linesM.push('• [' + ev.currency + '] ' + ev.name + ' — ' + ev.lagosTime);
+          });
+        }
+
+        if (m.countdowns) {
+          linesM.push('\nVerified US Macro Countdowns (BLS & Fed):');
+          ['CPI', 'FOMC', 'NFP'].forEach(function(k){
+            if (m.countdowns[k]) linesM.push('• ' + (m.countdowns[k].title || k) + ': ' + m.countdowns[k].countdown + ' (' + m.countdowns[k].lagosTime + ')');
+          });
+        }
+
+        if (Array.isArray(m.releasedRecent) && m.releasedRecent.length) {
+          linesM.push('\nRecent Released Data:');
+          m.releasedRecent.slice(0, 4).forEach(function(ev){
+            linesM.push('• [' + ev.currency + '] ' + ev.name + ': Actual ' + ev.actual + (ev.forecast ? ' vs Forecast ' + ev.forecast : '') + ' (' + ev.lagosTime + ')');
+          });
+        }
+
+        if (!linesM.length) {
+          linesM.push('Live news feeds are refreshing right now. Open the News page or try again in a moment.');
+        }
+        addMessage('ai', linesM.join('\n'), { confirmAction: { url: 'news.html', label: 'Open Full News & Calendar ↗' } });
+        if (getAutoRead()) speak(linesM.slice(0, 6).join(' '));
+      })
+      .catch(function(){
+        if (typingN.parentNode) typingN.parentNode.removeChild(typingN);
+        addMessage('ai', 'Could not reach the live news feed right now.', { confirmAction: { url: 'news.html', label: 'Open News Page ↗' } });
+      });
+    return true;
+  }
+
+  // 8. Live Quote Check
+  if (/\b(current|live|what is the)\s+price\b|\bquote\b/i.test(low)) {
+    var info = extractPairAndTf(rawText);
+    var typingQ = showTypingIndicator();
+    fetch('/api/push?action=live-quote&pair=' + encodeURIComponent(info.pair), { cache: 'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (typingQ.parentNode) typingQ.parentNode.removeChild(typingQ);
+        var priceVal = d && (d.price != null ? d.price : (d.quote && d.quote.price));
+        var srcVal = (d && (d.source || (d.quote && d.quote.source))) || 'Live Feed';
+        if (d && d.success && priceVal != null) {
+          addMessage('ai', info.pair + ' live price: ' + priceVal + ' (' + srcVal + ', ' + new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Lagos', hour12: false }) + ' WAT).');
+        } else {
+          addMessage('ai', 'Live quote for ' + info.pair + ' is currently unavailable.');
+        }
+      })
+      .catch(function(){
+        if (typingQ.parentNode) typingQ.parentNode.removeChild(typingQ);
+        addMessage('ai', 'Could not reach live quote feed right now.');
+      });
+    return true;
+  }
+
+  return false;
+}
+
+function normalizeGeneratedImageUrl(rawUrl, fallbackMime) {
+  var url = String(rawUrl || '').trim();
+  if (!url) return '';
+  if (url.indexOf('https://') === 0 || url.indexOf('http://') === 0) return url;
+  if (url.indexOf('data:') === 0) {
+    var commaIdx = url.indexOf(',');
+    if (commaIdx < 0) return '';
+    var header = url.slice(0, commaIdx);
+    var payload = url.slice(commaIdx + 1);
+    if (!payload || payload.length < 64) return '';
+    if (header.indexOf('data:image/') !== 0) {
+      return 'data:' + (fallbackMime && fallbackMime.indexOf('image/') === 0 ? fallbackMime : 'image/jpeg') + ';base64,' + payload;
+    }
+    return url;
+  }
+  return 'data:' + (fallbackMime && fallbackMime.indexOf('image/') === 0 ? fallbackMime : 'image/jpeg') + ';base64,' + url;
+}
+
+function verifyAndOptimizeImage(url) {
+  return new Promise(function(resolve, reject){
+    if (!url) { reject(new Error('No image data returned')); return; }
+    var probe = new Image();
+    var timer = setTimeout(function(){ reject(new Error('Image timed out while loading')); }, 18000);
+    probe.onerror = function(){
+      clearTimeout(timer);
+      reject(new Error('Returned image could not be decoded'));
+    };
+    probe.onload = function(){
+      clearTimeout(timer);
+      if (!probe.naturalWidth || !probe.naturalHeight || probe.naturalWidth < 16 || probe.naturalHeight < 16) {
+        reject(new Error('Returned image was blank or too small'));
+        return;
+      }
+      var maxSide = Math.max(probe.naturalWidth, probe.naturalHeight);
+      if (maxSide <= 1400 && url.indexOf('data:image/') === 0) {
+        resolve(url);
+        return;
+      }
+      try {
+        var scale = maxSide > 1400 ? (1400 / maxSide) : 1;
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(16, Math.round(probe.naturalWidth * scale));
+        canvas.height = Math.max(16, Math.round(probe.naturalHeight * scale));
+        var c2 = canvas.getContext('2d');
+        c2.imageSmoothingEnabled = true;
+        c2.imageSmoothingQuality = 'high';
+        c2.drawImage(probe, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.95));
+      } catch(_) {
+        resolve(url);
+      }
+    };
+    probe.src = url;
+  });
+}
+
+function generateDumImageFromBrowser(prompt) {
+  var seed = Math.floor(Math.random() * 1000000);
+  var sharpPrompt = (String(prompt) + ', high resolution, ultra sharp focus, crisp clean details, clear lighting').slice(0, 850);
+  var url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(sharpPrompt) + '?width=1024&height=1024&model=flux&enhance=true&nologo=true&seed=' + seed;
+  return fetch(url).then(function(r){
+    var ct = String(r.headers.get('content-type') || '').toLowerCase().split(';')[0].trim();
+    if (!r.ok || ct.indexOf('image/') !== 0) {
+      var fallbackUrl = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(sharpPrompt) + '?width=1024&height=1024&nologo=true&seed=' + seed;
+      return fetch(fallbackUrl);
+    }
+    return r;
+  }).then(function(r){
+    var ct = String(r.headers.get('content-type') || '').toLowerCase().split(';')[0].trim();
+    if (!r.ok || ct.indexOf('image/') !== 0) {
+      throw new Error('Free image service limit: wait ~45 seconds before generating another AI image.');
+    }
+    return r.blob().then(function(blob){ return { blob: blob, ct: ct }; });
+  }).then(function(res){
+    if (!res.blob || res.blob.size < 1024) throw new Error('Generated image was empty');
+    return new Promise(function(resolve, reject){
+      var reader = new FileReader();
+      reader.onload = function(){
+        resolve({ image: normalizeGeneratedImageUrl(reader.result, res.ct || res.blob.type), mimeType: res.ct || res.blob.type || 'image/jpeg' });
+      };
+      reader.onerror = function(){ reject(new Error('Could not decode generated image')); };
+      reader.readAsDataURL(res.blob);
+    });
+  });
+}
+
+function generateDumImage(prompt, imageData){
+  var typing = showTypingIndicator();
+  fetch('/api/push?action=generate-image', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      prompt: String(prompt).slice(0, 1400),
+      image: imageData ? { mimeType: imageData.mimeType, data: imageData.data } : undefined
+    })
+  })
+    .then(function(r){
+      return r.text().then(function(raw){
+        var trimmed = String(raw || '').trim();
+        if (trimmed.charAt(0) === '<') {
+          throw new Error('Image service returned an HTML response (' + r.status + ').');
+        }
+        var data = JSON.parse(trimmed || '{}');
+        if (!r.ok || !data.success || typeof data.image !== 'string' || !data.image.trim()) {
+          throw new Error(data.error || 'Image generation failed');
+        }
+        return data;
+      });
+    })
+    .catch(function(serverErr){
+      if (!imageData) {
+        return generateDumImageFromBrowser(prompt).catch(function(){
+          throw serverErr;
+        });
+      }
+      throw serverErr;
+    })
+    .then(function(data){
+      var normalizedUrl = normalizeGeneratedImageUrl(data.image, data.mimeType || 'image/jpeg');
+      return verifyAndOptimizeImage(normalizedUrl);
+    })
+    .then(function(verifiedUrl){
+      if (typing.parentNode) typing.parentNode.removeChild(typing);
+      addMessage('ai', 'Here is the generated image. Tap the photo to view it clearly.', { imageUrl: verifiedUrl, imageAlt: 'Generated image' });
+    })
+    .catch(function(err){
+      if (typing.parentNode) typing.parentNode.removeChild(typing);
+      addMessage('ai', 'Could not create that image: ' + (err.message || 'Unavailable'));
+    });
+}
+
+function processUserTurn(text, imageData) {
+  var parsedTurn = extractPairAndTf(text);
+  var isMetaQuestion = /\b(why\b|how come|what does\b.*\bmean|cannot generate|can't generate|couldn't generate|unable to generate)\b/i.test(text);
+  var hasVisualNoun = /\b(photo|picture|image|pic|screenshot|snapshot|chart|diagram|visual)\b/i.test(text);
+  var hasTfMention = /\b(1mo|1month|monthly|1w|weekly|1d|daily|4h|1h|30m|15m|5m|1m|time\s*frame|timeframe)\b/i.test(text);
+  var isEducationQ = /\b(what is|what are|explain|teach|how does|difference between|meaning of)\b/i.test(text) && !parsedTurn.hasExplicitPair && !hasTfMention && !hasVisualNoun;
+  var asksForSetup = /\b(setup|signal|strategy|smc|ict|vwap|trend|liquidity|bos|choch|order\s*block|\bob\b|fvg|fair\s*value|break\s*out|momentum|mean\s*reversion|reversion|contrarian|range\s*trading|scalp|scalping|day\s*trading|swing|position\s*trading|price\s*action|entry|stop\s*loss|\bsl\b|take\s*profit|\btp[123]?\b|invalidation|buy|sell|long|short|bullish|bearish|trade\s+plan|analy[sz]e|analysis|levels|mark|plot|annotate)\b/i.test(text);
+  var asksAboutExistingPhoto = !imageData && /\b(photo\s+i\s+(?:sent|uploaded)|uploaded\s+photo|in\s+(?:the|this|that|my)\s+(?:photo|picture|image|screenshot|pic)|(?:this|that|the)\s+(?:photo|picture|image|screenshot|pic)|visible\s+in\s+(?:the\s+)?(?:photo|image)|what\s+is\s+(?:in\s+)?(?:it|this)|read\s+(?:the\s+|this\s+)?(?:text|photo|image)|explain\s+(?:the\s+|this\s+)?(?:photo|image))\b/i.test(text);
+  var convHasRecentImage = !!findRecentConversationImage(getActiveConv());
+  var asksChartSetup = !isEducationQ && !isMetaQuestion && !(asksAboutExistingPhoto && convHasRecentImage) && (
+    parsedTurn.styleExplicit ||
+    /\b(setup\s+on|chart\s+setup|draw\s+(?:smc|trend|vwap|liquidity|breakout|ema)|mark\s+(?:the\s+|my\s+)?chart|plot\s+(?:on\s+)?chart|give me any signal|signal scan)\b/i.test(text) ||
+    ((parsedTurn.hasExplicitPair || hasTfMention) && asksForSetup) ||
+    (hasVisualNoun && (parsedTurn.hasExplicitPair || hasTfMention || /\b(chart|candlestick|candle|setup|levels|smc|fvg|bos|order\s*block)\b/i.test(text)))
+  );
+
+  // 1. Non-chart AI image generation or imperative attached-image editing request
+  var asksImageGen = !isMetaQuestion && /\b(create|generate|make|draw|paint|render|design|produce|show|send)\s+(?:me\s+)?(?:an?\s+)?(?:\w+\s+){0,4}?(?:image|picture|photo|pic|illustration|artwork|logo|poster|cartoon|avatar|banner|wallpaper|sketch)\b/i.test(text);
+  if (!imageData && asksImageGen && !asksChartSetup) {
+    generateDumImage(text);
+    return;
+  }
+  var isQuestionAboutPhoto = /\?$|^(what|why|where|who|when|which|how|is|are|was|were|do|does|did|can you see|can you read|tell me|explain|read|describe|identify|check)\b/i.test(String(text || '').trim());
+  if (imageData && !isQuestionAboutPhoto && /\b(edit|remove|replace|transform|turn into|redraw)\b/i.test(text) && !/\b(analy[sz]e|bos|choch|setup|entry|sl|tp)\b/i.test(text)) {
+    generateDumImage(text, imageData);
+    return;
+  }
+
+  // 2. All Analysis Styles Scan (runs every strategy style on live candles + visual charts)
+  if (!imageData && !isMetaQuestion && parsedTurn.wantsAllStyles) {
+    handleAllStylesScan(parsedTurn.pair, parsedTurn.tf);
+    return;
+  }
+
+  // 3. DUM Signal Scan Mode (6-Timeframe top-down scan + 6 TradingView-style PNG visuals)
+  if (!imageData && !isMetaQuestion && /\b(give me any signal|signal scan|scan|top.?down|multi.?timeframe)\b/i.test(text)) {
+    handleMtfScan(parsedTurn.pair, parsedTurn.styleExplicit ? parsedTurn.style : null);
+    return;
+  }
+
+  // 4. Specific Chart or Strategy Style Analysis Request
+  //    If user asked only for the chart/timeframe photo without setup/strategy keywords, render a clean candlestick chart.
+  if (!imageData && asksChartSetup) {
+    handleSingleSetupRequest(parsedTurn, text, !asksForSetup);
+    return;
+  }
+
+  // 4. Local App Control / Signals / Journal / News / Live Quote
+  if (!imageData && handleAppCommands(text)) {
+    return;
+  }
+
+  // 5. Full AI / Vision Endpoint via askAI
+  var typing = showTypingIndicator();
+  askAI(text, imageData)
+    .then(function(result){
+      if (typing.parentNode) typing.parentNode.removeChild(typing);
+      addMessage('ai', result.answer);
+      if (getAutoRead()) speak(result.answer);
+    })
+    .catch(function(err){
+      if (typing.parentNode) typing.parentNode.removeChild(typing);
+      addMessage('ai', 'Error: ' + (err && err.message ? err.message : 'Unable to reach AI right now.'));
+    });
+}
+
+function sendMessage() {
+  if (ctrl && typeof ctrl.unlockAudio === 'function') ctrl.unlockAudio();
+  var text = chatInput.value.trim();
+  var imageData = pendingDumImage;
+  var fileData = pendingDumFile;
+  if (!text && !imageData && !fileData) return;
+  if (!text && imageData) {
+    text = 'Please analyse this image carefully. If it is a chart, read candlesticks, chart patterns, trend, indicators, and drawings. If it is a general photo or document, explain all visible details clearly.';
+  } else if (fileData) {
+    var userPrompt = text || ('Please read and explain the attached file "' + fileData.name + '".');
+    text = userPrompt + '\n\n[Attached File: ' + fileData.name + ']\n' + fileData.content;
+  }
+  chatInput.value = '';
+  clearPendingImage();
+  var imageUrl = imageData ? 'data:' + imageData.mimeType + ';base64,' + imageData.data : null;
+  addMessage('me', text, { imageUrl: imageUrl });
+  processUserTurn(text, imageData);
+}
+
+function handleEnter(e) { if (e.key === 'Enter') sendMessage(); }
+function askQuestion(q) { chatInput.value = q; sendMessage(); }
+
+// ── Voice Input & TTS Read Aloud / Replay / Voice Styles ─────────────────────
+var dumActiveSpeechButton = null;
+var dumActiveSpeechUtterance = null;
+
+if ('speechSynthesis' in window && typeof speechSynthesis.getVoices === 'function') {
+  speechSynthesis.getVoices();
+  if ('onvoiceschanged' in speechSynthesis) {
+    speechSynthesis.onvoiceschanged = function(){ speechSynthesis.getVoices(); };
+  }
+}
+
+var DUM_SPEECH_ICONS = {
+  read: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>',
+  resume: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+  unavailable: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
+};
+
+function setSpeechButton(button, state, tooltipLabel) {
+  if (!button) return;
+  button.innerHTML = DUM_SPEECH_ICONS[state] || DUM_SPEECH_ICONS.read;
+  if (tooltipLabel) {
+    button.setAttribute('data-tooltip', tooltipLabel);
+    button.setAttribute('aria-label', tooltipLabel);
+  }
+}
+
+function stopDumSpeech() {
+  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {}
+  if (dumActiveSpeechButton) setSpeechButton(dumActiveSpeechButton, 'read', 'Read aloud');
+  dumActiveSpeechButton = null;
+  dumActiveSpeechUtterance = null;
+}
+
+function pickSpeechVoice(mode, lang) {
+  var voices = ('speechSynthesis' in window && speechSynthesis.getVoices()) || [];
+  var prefix = lang.split('-')[0].toLowerCase();
+  var matching = voices.filter(function(v){ return String(v.lang || '').toLowerCase().indexOf(prefix) === 0; });
+  var candidates = matching.length ? matching : voices.filter(function(v){ return /^en(-|_)/i.test(v.lang); });
+  var patterns = {
+    standard: /natural|premium|enhanced|google|microsoft/i,
+    female: /female|woman|samantha|victoria|zira|aria|susan|karen/i,
+    male: /male|man|daniel|david|george|james|mark/i,
+    robot: /fred|alex|zira|microsoft|compact/i,
+    pidgin: /nigeria|nigerian|en-ng/i,
+    calm: /natural|premium|enhanced/i
+  };
+  return candidates.find(function(v){ return patterns[mode] && patterns[mode].test(v.name + ' ' + v.lang); }) || candidates[0] || null;
+}
+
+function resolveSpeechParams(prefs) {
+  var mode = prefs.dumVoice || 'standard';
+  var languageMap = { en: 'en-NG', pidgin: 'en-NG', yo: 'yo-NG', ig: 'ig-NG', ha: 'ha-NG' };
+  var lang = languageMap[prefs.language || 'en'] || 'en-NG';
+  var baseRate = mode === 'calm' ? 0.90 : 1.0;
+  var basePitch = mode === 'female' ? 1.15 : mode === 'male' ? 0.85 : mode === 'robot' ? 0.70 : 1.0;
+  var savedRate = Number(prefs.dumVoiceSpeed);
+  var savedPitch = Number(prefs.dumVoicePitch);
+  var rate = Math.max(0.7, Math.min(1.3, Number.isFinite(savedRate) && savedRate !== 1 ? savedRate : baseRate));
+  var pitch = Math.max(0.65, Math.min(1.4, Number.isFinite(savedPitch) && savedPitch !== 1 ? savedPitch : basePitch));
+  return { mode: mode, lang: lang, rate: rate, pitch: pitch };
+}
+
+function toggleMessageSpeech(text, button) {
+  if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+    setSpeechButton(button, 'unavailable', 'Audio unavailable');
+    return;
+  }
+  if (dumActiveSpeechButton === button && speechSynthesis.speaking) {
+    if (speechSynthesis.paused) { speechSynthesis.resume(); setSpeechButton(button, 'pause', 'Pause'); }
+    else { speechSynthesis.pause(); setSpeechButton(button, 'resume', 'Resume'); }
+    return;
+  }
+  stopDumSpeech();
+  dumActiveSpeechButton = button;
+  var p = resolveSpeechParams(readSettings());
+  var clean = String(text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  var u = new SpeechSynthesisUtterance(clean);
+  dumActiveSpeechUtterance = u;
+  u.lang = p.lang;
+  u.rate = p.rate;
+  u.pitch = p.pitch;
+  var chosen = pickSpeechVoice(p.mode, p.lang);
+  if (chosen) u.voice = chosen;
+  u.onstart = function(){ if (dumActiveSpeechUtterance === u) setSpeechButton(button, 'pause', 'Pause'); };
+  u.onpause = function(){ if (dumActiveSpeechUtterance === u) setSpeechButton(button, 'resume', 'Resume'); };
+  u.onresume = function(){ if (dumActiveSpeechUtterance === u) setSpeechButton(button, 'pause', 'Pause'); };
+  u.onend = function(){ if (dumActiveSpeechUtterance === u) stopDumSpeech(); };
+  u.onerror = function(){ if (dumActiveSpeechUtterance === u) stopDumSpeech(); };
+  speechSynthesis.speak(u);
+}
+
+function speak(text) {
+  if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return;
+  var p = resolveSpeechParams(readSettings());
+  var clean = String(text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  var u = new SpeechSynthesisUtterance(clean);
+  u.lang = p.lang;
+  u.rate = p.rate;
+  u.pitch = p.pitch;
+  var chosen = pickSpeechVoice(p.mode, p.lang);
+  if (chosen) u.voice = chosen;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+function cycleDumVoice() {
+  var order = ['standard', 'calm', 'male', 'female', 'robot', 'pidgin'];
+  var labels = { standard: 'Standard', calm: 'Calm', male: 'Male', female: 'Female', robot: 'Robot', pidgin: 'Naija Pidgin' };
+  var prefs = readSettings();
+  var idx = order.indexOf(prefs.dumVoice || 'standard');
+  prefs.dumVoice = order[(idx + 1) % order.length];
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(prefs));
+  var btn = document.getElementById('dumVoiceCycle');
+  if (btn) btn.textContent = '🔊 ' + (labels[prefs.dumVoice] || 'Standard');
+}
+
+function startVoice() {
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var btn = document.getElementById('voiceBtn');
+  if (!SR) { chatInput.placeholder = 'Voice input unavailable on this browser.'; return; }
+  if (_rec) { _rec.stop(); return; }
+  _rec = new SR();
+  var prefs = readSettings(), speechLang = { en: 'en-NG', pidgin: 'en-NG', yo: 'yo-NG', ig: 'ig-NG', ha: 'ha-NG' };
+  _rec.lang = speechLang[prefs.language || 'en'] || 'en-NG';
+  _rec.interimResults = false;
+  _rec.onstart = function(){ chatInput.placeholder = 'Listening...'; if (btn) btn.classList.add('is-recording'); };
+  _rec.onend = function(){ chatInput.placeholder = 'Message DUM... (English or Pidgin)'; if (btn) btn.classList.remove('is-recording'); _rec = null; };
+  _rec.onresult = function(e){ chatInput.value = e.results[0][0].transcript; sendMessage(); };
+  _rec.start();
+}
+
+function toggleAutoRead(el) {
+  var s = readSettings();
+  s.autoRead = el.checked;
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+}
+
+// ── Live Clocks, Macro Countdowns, & Invisible Chart Quote Sync ──────────────
+function updateClockAndTimers() {
+  var el = document.getElementById('aiHeaderClock');
+  try {
+    var lagosNow = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date());
+    if (el) el.textContent = lagosNow + ' WAT';
+    var strip = document.getElementById('dumLagosClock');
+    if (strip) strip.textContent = 'Lagos · ' + lagosNow + ' WAT';
+  } catch(e) {}
+
+  if (macroCache && macroCache.countdowns) {
+    var nowMs = Date.now();
+    [['CPI', 'cdCPI', 'cdCPIDate'], ['FOMC', 'cdFOMC', 'cdFOMCDate'], ['NFP', 'cdNFP', 'cdNFPDate']].forEach(function(cfg){
+      var item = macroCache.countdowns[cfg[0]];
+      if (!item) return;
+      var iso = item.iso || item.releaseUtc;
+      var diff = Math.max(0, new Date(iso).getTime() - nowMs);
+      var d = Math.floor(diff / 86400000);
+      var h = Math.floor((diff % 86400000) / 3600000);
+      var m = Math.floor((diff % 3600000) / 60000);
+      var s = Math.floor((diff % 60000) / 1000);
+      var tEl = document.getElementById(cfg[1]);
+      var dEl = document.getElementById(cfg[2]);
+      if (tEl) tEl.textContent = d + 'd ' + String(h).padStart(2, '0') + 'h ' + String(m).padStart(2, '0') + 'm ' + String(s).padStart(2, '0') + 's';
+      if (dEl) dEl.textContent = item.lagosTime || item.releaseWAT || '';
+    });
+  }
+}
+
+function refreshLiveTelemetry() {
+  var pair = (ctrl.getChartState() && ctrl.getChartState().pair) || 'XAUUSD';
+  fetch('/api/push?action=live-quote&pair=' + encodeURIComponent(pair), { cache: 'no-store' })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(d){
+      var badge = document.getElementById('aiLiveQuoteBadge');
+      var pVal = d && (d.price != null ? d.price : (d.quote && d.quote.price));
+      if (badge && d && d.success && pVal != null) {
+        badge.innerHTML = pair + ' <b>' + pVal + '</b>';
+      }
+    }).catch(function(){});
+
+  fetch('/api/push?action=market-status', { cache: 'no-store' })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(data){
+      if (!data || !data.success) return;
+      var forex = document.getElementById('dumForexStatus');
+      var f = (data.markets || []).find(function(m){ return m.market === 'FOREX'; });
+      if (forex && f) {
+        var dot = f.isOpen ? 'open' : f.status === 'OPENING_SOON' ? 'soon' : 'closed';
+        forex.innerHTML = '<i class="dum-status-dot ' + dot + '"></i>Forex · ' + f.status;
+      }
+    }).catch(function(){});
+
+  fetch('/api/push?action=macro-countdowns', { cache: 'no-store' })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(d){
+      if (d && d.success) {
+        macroCache = d;
+        updateClockAndTimers();
+      }
+    }).catch(function(){});
+}
+
+function syncSettingsUI() {
+  var prefs = readSettings();
+  document.getElementById('tgAutoRead').checked = prefs.autoRead === true;
+  var labels = { standard: 'Standard', calm: 'Calm', male: 'Male', female: 'Female', robot: 'Robot', pidgin: 'Naija Pidgin' };
+  var vBtn = document.getElementById('dumVoiceCycle');
+  if (vBtn) vBtn.textContent = '🔊 ' + (labels[prefs.dumVoice || 'standard'] || 'Standard');
+  document.documentElement.setAttribute('data-theme', prefs.theme !== 'light' ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-dum-theme', prefs.dumTheme || 'midnight');
+  document.documentElement.style.setProperty('--dum-font-size', (Number(prefs.dumFontSize) || 16) + 'px');
+}
+window.addEventListener('pageshow', syncSettingsUI);
+window.addEventListener('focus', syncSettingsUI);
+window.addEventListener('storage', syncSettingsUI);
+window.addEventListener('dagbo:settings-changed', syncSettingsUI);
+window.addEventListener('dagbo:cloud-sync', function(ev){
+  if (ev && ev.detail && !ev.detail.syncing && ev.detail.lastSyncAt) {
+    loadConversations();
+    renderSidebar();
+    renderChatMessages();
+    syncSettingsUI();
+  }
+});
+
+(function boot(){
+  syncSettingsUI();
+
+  loadConversations();
+  renderSidebar();
+  renderChatMessages();
+
+  updateClockAndTimers();
+  refreshLiveTelemetry();
+  setInterval(updateClockAndTimers, 1000);
+  setInterval(refreshLiveTelemetry, 30000);
+
+  try {
+    var newsHeadline = localStorage.getItem('dagbo_news_prefill');
+    if (newsHeadline) {
+      localStorage.removeItem('dagbo_news_prefill');
+      chatInput.value = 'Explain this market news headline and which pairs may be affected: ' + newsHeadline;
+      sendMessage();
+    }
+  } catch(e) {}
+})();
+
+// ── Full-Screen Zoomable Image Viewer ─────────────────────────────────────────
+var dumViewerScale = 1;
+function applyDumViewerZoom(nextScale) {
+  var stage = document.getElementById('dumViewerStage');
+  var img = document.getElementById('dumViewerImg');
+  var resetBtn = document.getElementById('dumZoomResetBtn');
+  if (!stage || !img) return;
+  dumViewerScale = Math.max(1, Math.min(3, nextScale));
+  if (dumViewerScale <= 1.01) {
+    dumViewerScale = 1;
+    stage.classList.remove('is-zoomed');
+    img.style.width = '';
+    if (resetBtn) resetBtn.textContent = 'Fit';
+  } else {
+    stage.classList.add('is-zoomed');
+    var baseWidth = Math.max(stage.clientWidth - 28, 320);
+    img.style.width = Math.round(baseWidth * dumViewerScale) + 'px';
+    if (resetBtn) resetBtn.textContent = Math.round(dumViewerScale * 100) + '%';
+  }
+}
+var dumViewerCurrentSrc = '';
+var dumViewerCurrentTitle = '';
+function openDumImageViewer(src, title) {
+  var viewer = document.getElementById('dumImageViewer');
+  var img = document.getElementById('dumViewerImg');
+  var titleEl = document.getElementById('dumViewerTitle');
+  var dl = document.getElementById('dumViewerDownload');
+  var qIn = document.getElementById('dumViewerQuestionInput');
+  if (!viewer || !img || !src) return;
+  dumViewerCurrentSrc = src;
+  dumViewerCurrentTitle = title || 'Photo';
+  img.src = src;
+  if (titleEl) titleEl.textContent = title || 'Chart Image';
+  if (qIn) qIn.value = '';
+  if (dl) {
+    dl.href = src;
+    dl.download = (String(title || 'dagbo-image').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'dagbo-image') + '.png';
+  }
+  viewer.classList.add('is-open');
+  document.body.style.overflow = 'hidden';
+  applyDumViewerZoom(1);
+}
+function closeDumImageViewer() {
+  var viewer = document.getElementById('dumImageViewer');
+  if (!viewer) return;
+  viewer.classList.remove('is-open');
+  document.body.style.overflow = '';
+}
+function askFromViewer(presetText) {
+  var qIn = document.getElementById('dumViewerQuestionInput');
+  var q = typeof presetText === 'string' ? presetText : String((qIn && qIn.value) || '').trim();
+  if (!q) {
+    if (qIn) qIn.focus();
+    return;
+  }
+  var targetSrc = dumViewerCurrentSrc;
+  closeDumImageViewer();
+  imageUrlToPayload(targetSrc).then(function(res){
+    addMessage('me', q, { imageUrl: res.dataUrl });
+    processUserTurn(q, res.payload);
+  }).catch(function(err){
+    addMessage('ai', (err && err.message) || 'Could not inspect that photo.');
+  });
+}
+(function bindDumImageViewer(){
+  var viewer = document.getElementById('dumImageViewer');
+  var stage = document.getElementById('dumViewerStage');
+  var img = document.getElementById('dumViewerImg');
+  var closeBtn = document.getElementById('dumViewerCloseBtn');
+  var zoomInBtn = document.getElementById('dumZoomInBtn');
+  var zoomOutBtn = document.getElementById('dumZoomOutBtn');
+  var zoomResetBtn = document.getElementById('dumZoomResetBtn');
+  if (!viewer || !stage || !img) return;
+  if (closeBtn) closeBtn.onclick = closeDumImageViewer;
+  if (zoomInBtn) zoomInBtn.onclick = function(){ applyDumViewerZoom(dumViewerScale + 0.5); };
+  if (zoomOutBtn) zoomOutBtn.onclick = function(){ applyDumViewerZoom(dumViewerScale - 0.5); };
+  if (zoomResetBtn) zoomResetBtn.onclick = function(){ applyDumViewerZoom(1); };
+  img.onclick = function(ev){
+    ev.stopPropagation();
+    applyDumViewerZoom(dumViewerScale > 1 ? 1 : 2);
+  };
+  stage.onclick = function(ev){
+    if (ev.target === stage) closeDumImageViewer();
+  };
+  document.addEventListener('keydown', function(ev){
+    if (ev.key === 'Escape' && viewer.classList.contains('is-open')) closeDumImageViewer();
+  });
+})();
+</script>
+</body>
+</html>

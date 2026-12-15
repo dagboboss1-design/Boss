@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000" id="themeColor">
+<title>Journal · DAGBO SIGNAL</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/dagbo-orbit.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/dagbo-orbit.svg">
+<link rel="stylesheet" href="dagbo.css">
+<script>
+(function(){
+  try {
+    var s = JSON.parse(localStorage.getItem('dagbo_settings')) || {};
+    var dark = s.theme !== 'light';
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  } catch(e) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+})();
+</script>
+</head>
+<body>
+<main class="dg-page">
+  <div class="dg-top"><div class="dg-brand">◈ DAGBO SIGNAL</div><div class="dg-badge">JOURNAL</div></div>
+  <div style="margin:18px 4px 6px">
+    <h1 class="dg-title" style="margin:0">Trading Journal</h1>
+    <p class="dg-subtitle" style="margin:4px 0 0">Track your trades. Improve your results.</p>
+  </div>
+
+  <section class="dg-card" style="margin-top:16px">
+    <div class="dg-card__head"><h2 class="dg-card__title">🛡️ Risk Guardian</h2><span class="dg-pill dg-pill--open">Personal risk</span></div>
+    <p class="dg-muted" style="font-size:13px;margin:6px 0 12px">Your configured risk budget and current journal exposure overview.</p>
+    <div class="dg-grid-2">
+      <div class="dg-level"><span>Risk budget / trade</span><strong id="riskBudget">$1.00</strong></div>
+      <div class="dg-level"><span>Open journal trades</span><strong id="riskOpenTrades">0</strong></div>
+      <div class="dg-level"><span>Today's closed P&amp;L</span><strong id="riskTodayPnl">—</strong></div>
+      <div class="dg-level"><span>Account risk setting</span><strong id="riskSetting">1%</strong></div>
+    </div>
+    <p class="dg-help">Money risk from a specific lot size requires the instrument's broker contract size, tick value and account currency. DAGBO will not guess those values.</p>
+  </section>
+
+  <!-- LOT SIZE & RISK CALCULATOR -->
+  <section class="dg-card" id="lotCalcCard" style="margin-top:16px">
+    <div class="dg-card__head">
+      <h2 class="dg-card__title">🧮 Lot Size &amp; Risk Calculator</h2>
+      <span class="dg-pill dg-pill--buy" id="calcRrBadge">1:0.00 R:R</span>
+    </div>
+    <p class="dg-muted" style="font-size:12px;margin:6px 0 12px">Calculate your exact position size from your account balance, risk %, Entry, and Stop Loss.</p>
+    <div class="dg-grid-2">
+      <label class="dg-field" style="margin:0"><span class="dg-label">Pair</span><select id="calcPair" class="dg-input"></select></label>
+      <label class="dg-field" style="margin:0"><span class="dg-label">Direction</span><select id="calcDir" class="dg-input"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></label>
+      <label class="dg-field" style="margin:0"><span class="dg-label">Account Size ($)</span><input type="number" id="calcAccount" class="dg-input" step="any" min="1"></label>
+      <label class="dg-field" style="margin:0"><span class="dg-label">Risk Per Trade (%)</span><input type="number" id="calcRiskPct" class="dg-input" step="0.1" min="0.1" max="100"></label>
+      <label class="dg-field" style="margin:0"><span class="dg-label">Entry Price</span><input type="number" id="calcEntry" class="dg-input" step="any" placeholder="e.g. 2650.00"></label>
+      <label class="dg-field" style="margin:0"><span class="dg-label">Stop Loss</span><input type="number" id="calcSl" class="dg-input" step="any" placeholder="e.g. 2642.00"></label>
+    </div>
+    <label class="dg-field" style="margin-top:10px"><span class="dg-label">Take Profit (optional)</span><input type="number" id="calcTp" class="dg-input" step="any" placeholder="e.g. 2670.00"></label>
+    <div class="dg-grid-2" style="margin-top:12px">
+      <div class="dg-level"><span>Recommended Lot</span><strong id="calcOutLot" style="font-variant-numeric:tabular-nums">0.01</strong></div>
+      <div class="dg-level"><span>SL Distance</span><strong id="calcOutDist" style="font-variant-numeric:tabular-nums">—</strong></div>
+      <div class="dg-level"><span>Actual Risk ($)</span><strong id="calcOutRisk" class="dg-neg" style="font-variant-numeric:tabular-nums">—</strong></div>
+      <div class="dg-level"><span>Potential Profit ($)</span><strong id="calcOutReward" class="dg-pos" style="font-variant-numeric:tabular-nums">—</strong></div>
+    </div>
+    <div id="calcNote" class="dg-help" style="margin-top:8px">Enter Entry &amp; Stop Loss to calculate position size.</div>
+    <button type="button" class="dg-btn dg-btn--primary dg-btn--block" id="btnCalcLogToJournal" style="margin-top:12px;min-height:44px">+ Log Calculated Setup to Journal</button>
+  </section>
+
+  <div class="dg-card dg-card--flush" style="margin-bottom:18px">
+    <a class="dg-row dg-row--link" href="trader-score.html"><span class="dg-row__icon dg-row__icon--green">🏆</span><span class="dg-row__body"><span class="dg-row__title">Trader Score</span><span class="dg-row__sub">Performance, expectancy and journal consistency</span></span></a>
+    <a class="dg-row dg-row--link" href="strategy-lab.html"><span class="dg-row__icon dg-row__icon--amber">🧪</span><span class="dg-row__body"><span class="dg-row__title">Strategy Performance Lab</span><span class="dg-row__sub">Compare results by strategy and timeframe</span></span></a>
+  </div>
+  <section class="dg-card" style="margin:16px 0 18px"><div class="dg-card__head"><h2 class="dg-card__title">Account balance</h2><span class="dg-pill dg-pill--open">Live conversion</span></div>
+    <div class="dg-seg" role="group" aria-label="Balance display currency" style="margin:12px 0"><button type="button" class="dg-seg__lb" id="currencyUSD" aria-pressed="true" onclick="setJournalCurrency('USD')">USD ($)</button><button type="button" class="dg-seg__lb" id="currencyNGN" aria-pressed="false" onclick="setJournalCurrency('NGN')">NGN (₦)</button></div>
+    <div style="font-size:12px;color:var(--dg-muted)">Current balance</div><div id="statBalance" class="dg-stat__value" style="font-size:30px;margin:4px 0">$100.00</div><div id="fxRateStatus" class="dg-help" aria-live="polite">Loading live USD/NGN rate…</div></section>
+  <div class="dg-grid-2" style="margin:16px 0 20px">
+    <div class="dg-stat" style="text-align:left;padding:16px"><span class="dg-stat__label">Total Trades</span><span class="dg-stat__value" id="statTotal">0</span></div>
+    <div class="dg-stat" style="text-align:left;padding:16px"><span class="dg-stat__label">Win Rate</span><span class="dg-stat__value dg-key" id="statWinRate">—</span></div>
+    <div class="dg-stat" style="text-align:left;padding:16px"><span class="dg-stat__label">Net P&amp;L</span><span class="dg-stat__value" id="statPnl">—</span></div>
+    <div class="dg-stat" style="text-align:left;padding:16px"><span class="dg-stat__label">Closed Trades</span><span class="dg-stat__value" id="statClosed">0</span></div>
+  </div>
+
+  <div class="dg-seg" role="radiogroup" aria-label="Trade filter" style="margin-bottom:16px" id="filterGroup">
+    <input class="dg-seg__in" type="radio" name="filter" id="f1" checked onchange="filterTrades('ALL')"><label class="dg-seg__lb" for="f1">All</label>
+    <input class="dg-seg__in" type="radio" name="filter" id="f2" onchange="filterTrades('OPEN')"><label class="dg-seg__lb" for="f2">Open</label>
+    <input class="dg-seg__in" type="radio" name="filter" id="f3" onchange="filterTrades('WIN')"><label class="dg-seg__lb" for="f3">Wins</label>
+    <input class="dg-seg__in" type="radio" name="filter" id="f4" onchange="filterTrades('LOSS')"><label class="dg-seg__lb" for="f4">Losses</label>
+  </div>
+
+  <div class="dg-stack" id="tradeList"></div>
+  <div style="margin-top:24px"><button class="dg-btn dg-btn--primary dg-btn--block" onclick="openForm()">+ Add New Trade</button></div>
+  <p class="dg-note" style="margin-top:24px">DAGBO SIGNAL tracks supported open trades even when push notifications are off. Enable push for phone alerts. It does not connect to or execute orders through your broker. Automatically detected TP/SL events are based on market candles; confirm fills with your broker.</p>
+</main>
+
+
+
+<div id="tradeModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:100;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px)">
+  <div class="dg-card" style="width:100%;max-width:560px;margin:0;border-radius:24px 24px 0 0;max-height:92vh;overflow-y:auto;padding:24px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <h2 class="dg-card__title" id="formTitle">New Trade</h2>
+      <button class="dg-btn" style="min-height:30px;padding:0 10px;border-radius:20px" onclick="closeForm()">✕</button>
+    </div>
+    <label class="dg-field"><span class="dg-label">Pair</span><select id="fPair" class="dg-input"></select></label>
+    <div class="dg-grid-2" style="margin-top:14px">
+      <label class="dg-field" style="margin:0"><span class="dg-label">Direction</span><select id="fDir" class="dg-input"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></label>
+      <label class="dg-field" style="margin:0"><span class="dg-label">Result</span><select id="fResult" class="dg-input"><option value="OPEN">OPEN</option><option value="WIN">WIN</option><option value="LOSS">LOSS</option><option value="BREAKEVEN">BREAKEVEN</option></select></label>
+    </div>
+    <div class="dg-grid-2" style="margin-top:14px">
+      <label class="dg-field" style="margin:0"><span class="dg-label">Strategy used (auto-filled from Signals)</span><input type="text" id="fStrategy" class="dg-input" placeholder="Filled automatically from the signal"></label>
+      <label class="dg-field" style="margin:0"><span class="dg-label">Timeframe</span><select id="fTimeframe" class="dg-input"><option value="">Not specified</option><option>1m</option><option>5m</option><option>15m</option><option>1H</option><option>4H</option><option>Daily</option></select></label>
+    </div>
+    <div class="dg-grid-2" style="margin-top:14px">
+      <label class="dg-field" style="margin:0"><span class="dg-label">Entry Price</span><input type="number" id="fEntry" class="dg-input" step="any" required></label>
+      <label class="dg-field" style="margin:0"><span class="dg-label">Stop Loss</span><input type="number" id="fSl" class="dg-input" step="any" required></label>
+      <label class="dg-field" style="margin:0"><span class="dg-label">Take Profit</span><input type="number" id="fTp" class="dg-input" step="any" required></label>
+      <label class="dg-field" style="margin:0"><span class="dg-label">Lot Size</span><input type="number" id="fLot" class="dg-input" step="any" min="0.01" value="0.01"></label>
+      <label class="dg-field" style="margin:0"><span class="dg-label">Planned Risk (USD)</span><input type="number" id="fRiskAmount" class="dg-input" step="any" min="0.01"></label>
+      <label class="dg-field" style="margin:0"><span class="dg-label">Exit Price (optional)</span><input type="number" id="fExit" class="dg-input" step="any" placeholder="Auto: TP / SL"></label>
+      <label class="dg-field" style="margin:0"><span class="dg-label">P&amp;L (USD)</span><input type="number" id="fPnl" class="dg-input" step="any" placeholder="Auto-calculated where supported"></label>
+    </div><p id="tradeCalcHint" class="dg-help" style="margin-top:10px">Automatic risk and reward estimates use standard FX and XAUUSD contract assumptions where supported.</p>
+    <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+      <button type="button" class="dg-btn" id="btnAutoFillModalLot" style="min-height:44px;flex:1">Auto-Fill Lot</button>
+      <button class="dg-btn dg-btn--primary" style="min-height:44px;flex:2" onclick="saveTrade()">Save Trade</button>
+    </div>
+  </div>
+</div>
+
+<script src="dagbo-app-control.js"></script>
+<script src="firebase-sync.js"></script>
+<script src="pwa.js" defer></script>
+<script>
+(function(){
+  'use strict';
+  var settings = {};
+  try { settings = JSON.parse(localStorage.getItem('dagbo_settings')) || {}; } catch(e) {}
+  var enabledPairs = Array.isArray(settings.pairs) && settings.pairs.length ? settings.pairs : ['XAUUSD','EURUSD','GBPUSD','US30','BTCUSD'];
+  var trades = [];
+  try { trades = JSON.parse(localStorage.getItem('dagbo_journal')) || []; } catch(e) { trades = []; }
+  if (!Array.isArray(trades)) trades = [];
+  var currentFilter = 'ALL';
+  var editingId = null;
+  var serverSyncInFlight = {};
+  var initialBalance = Number(settings.accountSize) || 100;
+  var journalCurrency = localStorage.getItem('dagbo_journal_currency') === 'NGN' ? 'NGN' : 'USD';
+  var usdNgnRate = null, usdNgnUpdated = null;
+  try { var cachedRate=JSON.parse(localStorage.getItem('dagbo_usd_ngn_rate')||'null'); if(cachedRate&&Number(cachedRate.rate)>0){usdNgnRate=Number(cachedRate.rate);usdNgnUpdated=cachedRate.updatedAt||null;} } catch(e) {}
+  function money(n) {
+    var v = Number(n) || 0;
+    if (journalCurrency === 'NGN') {
+      if (!Number.isFinite(usdNgnRate)) return '₦—';
+      var converted = v * usdNgnRate;
+      return (converted > 0 ? '+₦' : converted < 0 ? '-₦' : '₦') +
+        Math.abs(converted).toLocaleString('en-NG', {minimumFractionDigits:2, maximumFractionDigits:2});
+    }
+    return (v > 0 ? '+$' : v < 0 ? '-$' : '$') +
+      Math.abs(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+  function plainMoney(n) {
+    var v = Number(n) || 0;
+    if (journalCurrency === 'NGN') {
+      if (!Number.isFinite(usdNgnRate)) return '₦—';
+      return '₦' + Math.abs(v * usdNgnRate).toLocaleString('en-NG', {minimumFractionDigits:2, maximumFractionDigits:2});
+    }
+    return String.fromCharCode(36) + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+  function renderFxStatus() {
+    var el = document.getElementById('fxRateStatus');
+    if (!el) return;
+    if (Number.isFinite(usdNgnRate) && usdNgnRate > 0) {
+      var stamp = usdNgnUpdated ? new Date(usdNgnUpdated).toLocaleString('en-NG') : 'saved rate';
+      el.textContent = '1 USD = ₦' + usdNgnRate.toLocaleString('en-NG', {maximumFractionDigits:2}) + ' · Updated ' + stamp;
+    } else {
+      el.textContent = 'Live USD/NGN rate unavailable. USD display remains available.';
+    }
+  }
+  async function refreshUsdNgnRate() {
+    try {
+      var response = await fetch('/api/exchange-rate', {cache:'no-store'});
+      if (!response.ok) throw new Error('Exchange-rate request failed: ' + response.status);
+      var data = await response.json();
+      var rate = Number(data.usdNgn);
+      if (!Number.isFinite(rate) || rate <= 0) throw new Error('Invalid USD/NGN rate');
+      usdNgnRate = rate;
+      usdNgnUpdated = data.updatedAt || new Date().toISOString();
+      localStorage.setItem('dagbo_usd_ngn_rate', JSON.stringify({rate:rate,updatedAt:usdNgnUpdated}));
+    } catch (error) {
+      console.warn('Could not refresh USD/NGN rate; keeping the last saved rate.', error);
+    }
+    renderFxStatus();
+    renderStats();
+  }
+  window.setJournalCurrency = function(currency) {
+    journalCurrency = currency === 'NGN' ? 'NGN' : 'USD';
+    localStorage.setItem('dagbo_journal_currency', journalCurrency);
+    document.getElementById('currencyUSD').setAttribute('aria-pressed', String(journalCurrency === 'USD'));
+    document.getElementById('currencyNGN').setAttribute('aria-pressed', String(journalCurrency === 'NGN'));
+    renderStats();
+    renderList();
+    renderFxStatus();
+  };
+  function persist() { localStorage.setItem('dagbo_journal', JSON.stringify(trades)); }
+  function getJournalDeviceKey() {
+    var key = localStorage.getItem('dagbo_journal_device_key');
+    if (!key) {
+      key = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() + crypto.randomUUID() :
+        String(Date.now()) + '-' + Math.random().toString(36).slice(2) + '-' + Math.random().toString(36).slice(2);
+      localStorage.setItem('dagbo_journal_device_key', key);
+    }
+    return key;
+  }
+  async function syncServerOpenTrade(trade) {
+    if (!trade || trade.result !== 'OPEN' || trade.serverTracked || serverSyncInFlight[trade.id]) return;
+    serverSyncInFlight[trade.id] = true;
+    try {
+      var subscription = null;
+      if (window.DagboPWA && window.DagboPWA.getSubscription) {
+        try { subscription = await window.DagboPWA.getSubscription(); } catch(e) {}
+      }
+      var response = await fetch('/api/trades?action=open', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          deviceKey:getJournalDeviceKey(),
+          subscription:subscription || undefined,
+          journalTradeId:trade.id,
+          pair:trade.pair,
+          direction:trade.direction,
+          entry:Number(trade.entry),
+          stopLoss:Number(trade.stopLoss),
+          takeProfit:Number(trade.takeProfit),
+          lotSize:Number(trade.lotSize)||0.01,
+          timeframe:trade.timeframe || '15m'
+        })
+      });
+      var data = await response.json().catch(function(){ return {}; });
+      if (response.status === 409 && data.trade && data.trade.id && data.trade.journalTradeId === String(trade.id)) {
+        data.success = true;
+      }
+      if (!response.ok || !data.success || !data.trade || !data.trade.id) {
+        throw new Error(data.error || 'The server could not start monitoring this trade.');
+      }
+      var saved = trades.find(function(item){ return item.id === trade.id; });
+      if (saved && saved.result === 'OPEN') {
+        saved.serverTracked = true;
+        saved.serverTradeId = data.trade.id;
+        saved.monitoringPending = false;
+        persist();
+        renderList();
+      }
+    } catch(err) {
+      console.warn('Cloud trade open sync failed; trade remains saved locally:', err);
+    } finally {
+      delete serverSyncInFlight[trade.id];
+    }
+  }
+  function syncServerTrade(trade) {
+    if (!trade) return;
+    if (trade.result === 'OPEN') {
+      syncServerOpenTrade(trade);
+      return;
+    }
+    if (!trade.serverTracked || !trade.serverTradeId) return;
+    var subscriptionPromise = window.DagboPWA && window.DagboPWA.getSubscription ? window.DagboPWA.getSubscription().catch(function(){return null;}) : Promise.resolve(null);
+    subscriptionPromise.then(function(subscription) {
+      return fetch('/api/trades?action=close', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({deviceKey:getJournalDeviceKey(),subscription:subscription||undefined,tradeId:trade.serverTradeId,result:trade.result,pnl:Number(trade.pnl)||0})
+      }).then(function(response) {
+        if (!response.ok) return response.json().then(function(data) {
+          throw new Error(data.error || 'Server trade close sync failed');
+        });
+      });
+    }).catch(function(err){ console.warn('Cloud trade close sync failed:', err); });
+  }
+
+  function renderRiskGuardian() {
+    var account = Number(settings.accountSize) || initialBalance;
+    var riskPct = Number(settings.risk) || 1;
+    var budget = account * riskPct / 100;
+    var open = trades.filter(function(t){ return t.result === 'OPEN'; }).length;
+    var today = new Date().toDateString();
+    var todayPnl = trades.filter(function(t){ return t.result !== 'OPEN' && t.dateClosed && new Date(t.dateClosed).toDateString() === today; })
+      .reduce(function(sum,t){ return sum + (Number(t.pnl)||0); },0);
+    document.getElementById('riskBudget').textContent = plainMoney(budget);
+    document.getElementById('riskOpenTrades').textContent = String(open);
+    document.getElementById('riskTodayPnl').textContent = money(todayPnl);
+    document.getElementById('riskTodayPnl').className = 'dg-level ' + (todayPnl > 0 ? 'dg-pos' : todayPnl < 0 ? 'dg-neg' : '');
+    document.getElementById('riskSetting').textContent = riskPct + '%';
+  }
+
+  function renderStats() {
+    var closed = trades.filter(function(t){ return ['WIN','LOSS','BREAKEVEN'].includes(t.result); });
+    var wins = closed.filter(function(t){ return t.result === 'WIN'; }).length;
+    var pnl = trades.reduce(function(sum,t){ return sum + (Number(t.pnl)||0); },0);
+    var rate = closed.length ? Math.round(wins / closed.length * 100) : null;
+    document.getElementById('statTotal').textContent = trades.length;
+    document.getElementById('statClosed').textContent = closed.length;
+    var wr = document.getElementById('statWinRate');
+    wr.textContent = rate === null ? '—' : rate + '%';
+    wr.className = 'dg-stat__value ' + (rate === null ? '' : rate >= 50 ? 'dg-key' : 'dg-neg');
+    var pe = document.getElementById('statPnl');
+    pe.textContent = trades.length ? money(pnl) : '—';
+    pe.className = 'dg-stat__value ' + (pnl > 0 ? 'dg-pos' : pnl < 0 ? 'dg-neg' : '');
+    renderRiskGuardian();
+    var balance = initialBalance + pnl;
+    var be = document.getElementById('statBalance');
+    be.textContent = plainMoney(balance);
+    be.className = 'dg-stat__value ' + (balance >= initialBalance ? 'dg-pos' : 'dg-neg');
+  }
+
+  function addText(parent, tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    el.textContent = text == null ? '' : String(text);
+    parent.appendChild(el);
+    return el;
+  }
+  function renderList() {
+    var list = document.getElementById('tradeList');
+    list.textContent = '';
+    var filtered = trades.slice().reverse().filter(function(t) {
+      return currentFilter === 'ALL' || t.result === currentFilter;
+    });
+    if (!filtered.length) {
+      var empty = document.createElement('div');
+      empty.className = 'dg-card';
+      empty.style.cssText = 'text-align:center;padding:32px 16px';
+      addText(empty,'p','dg-muted','No trades found. Add one above!');
+      list.appendChild(empty);
+      return;
+    }
+    filtered.forEach(function(t) {
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'dg-card';
+      var cardTone = t.result === 'OPEN'
+        ? 'background:var(--dg-card);border:1px solid rgba(33,150,243,.45);color:var(--dg-text);'
+        : (t.closeReason === 'STOP_LOSS' || t.result === 'LOSS')
+        ? 'background:var(--dg-card);border:1px solid rgba(255,68,68,.45);color:var(--dg-text);'
+        : (t.closeReason === 'TAKE_PROFIT' || t.result === 'WIN')
+        ? 'background:var(--dg-card);border:1px solid rgba(0,255,136,.45);color:var(--dg-text);'
+        : 'background:var(--dg-card);border:1px solid var(--dg-line);color:var(--dg-text);';
+      card.style.cssText = 'display:block;width:100%;text-align:left;padding:16px;margin-bottom:12px;cursor:pointer;border-radius:12px;' + cardTone;
+      card.addEventListener('click',function(){ window.editTrade(t.id); });
+      var head = document.createElement('div');
+      head.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px';
+      var left = document.createElement('div');
+      addText(left,'div','',t.pair || 'Unknown pair');
+      addText(left,'div','dg-muted',new Date(t.dateOpened || Date.now()).toLocaleString('en-GB'));
+      head.appendChild(left);
+      var pill = addText(head,'span','dg-pill ' + (t.result === 'WIN' ? 'dg-pill--win' : t.result === 'LOSS' ? 'dg-pill--loss' : 'dg-pill--open'),t.result === 'WIN' ? (t.closeReason === 'TAKE_PROFIT' ? 'TP HIT · WIN' : 'WIN') : t.result === 'LOSS' ? (t.closeReason === 'STOP_LOSS' ? 'SL HIT · LOSS' : 'LOSS') : t.result || 'OPEN');
+      card.appendChild(head);
+      addText(card,'div','dg-muted',(t.direction || '') + ' · Entry ' + (t.entry ?? '—') + ' · SL ' + (t.stopLoss ?? '—') + ' · TP ' + (t.takeProfit ?? '—'));
+      addText(card,'div','dg-muted',(t.strategy || 'Strategy not tagged') + ' · ' + (t.timeframe || 'Timeframe not tagged'));
+      addText(card,'div',Number(t.pnl)>0?'dg-pos':Number(t.pnl)<0?'dg-neg':'dg-muted',t.result === 'OPEN' ? 'Open trade · Monitoring ' + (t.serverTracked ? 'enabled' : 'local only') : money(t.pnl) + (t.closeReason ? ' · ' + t.closeReason.replace('_',' ') : '') + (t.pnlNeedsBrokerReview ? ' · Broker P&L required' : ''));
+      list.appendChild(card);
+    });
+  }
+
+  function fillPairs(selected) {
+    var select = document.getElementById('fPair');
+    select.textContent = '';
+    enabledPairs.forEach(function(pair) {
+      var opt = document.createElement('option');
+      opt.value = pair === 'GOLD' ? 'XAUUSD' : pair;
+      opt.textContent = pair;
+      select.appendChild(opt);
+    });
+    if (selected) select.value = selected === 'GOLD' ? 'XAUUSD' : selected;
+  }
+  window.openForm = function() {
+    editingId = null;
+    document.getElementById('formTitle').textContent = 'New Trade';
+    fillPairs();
+    document.getElementById('fDir').value = 'BUY';
+    document.getElementById('fResult').value = 'OPEN';
+    document.getElementById('fStrategy').value = '';
+    document.getElementById('fTimeframe').value = '';
+    ['fEntry','fSl','fTp','fPnl'].forEach(function(id){document.getElementById(id).value='';});
+    document.getElementById('fLot').value = '0.01';
+    document.getElementById('fRiskAmount').value = ((Number(settings.accountSize)||initialBalance)*(Number(settings.risk)||1)/100).toFixed(2);
+    document.getElementById('fExit').value = '';
+    document.getElementById('tradeCalcHint').textContent = 'Standard FX and XAUUSD calculations are supported; broker-specific markets are not guessed.';
+    document.getElementById('tradeModal').style.display = 'flex';
+  };
+  window.closeForm = function() { document.getElementById('tradeModal').style.display = 'none'; };
+  window.editTrade = function(id) {
+    var trade = trades.find(function(t){return t.id === id;});
+    if (!trade) return;
+    editingId = id;
+    document.getElementById('formTitle').textContent = 'Edit Trade';
+    fillPairs(trade.pair);
+    document.getElementById('fDir').value = trade.direction || 'BUY';
+    document.getElementById('fResult').value = trade.result || 'OPEN';
+    document.getElementById('fStrategy').value = trade.strategy || '';
+    document.getElementById('fTimeframe').value = trade.timeframe || '';
+    document.getElementById('fRiskAmount').value = trade.riskAmount || ((Number(settings.accountSize)||initialBalance)*(Number(settings.risk)||1)/100).toFixed(2);
+    document.getElementById('fEntry').value = trade.entry ?? '';
+    document.getElementById('fSl').value = trade.stopLoss ?? '';
+    document.getElementById('fTp').value = trade.takeProfit ?? '';
+    document.getElementById('fLot').value = trade.lotSize || 0.01;
+    document.getElementById('fPnl').value = trade.pnl || '';
+    document.getElementById('fExit').value = trade.exit ?? '';
+    document.getElementById('tradeModal').style.display = 'flex';
+    // Recalculate risk and potential reward from the imported signal levels and lot size.
+    updateTradeEstimate();
+  };
+  window.saveTrade = function() {
+    var pair = document.getElementById('fPair').value;
+    var direction = document.getElementById('fDir').value;
+    var result = document.getElementById('fResult').value;
+    var entry = Number(document.getElementById('fEntry').value);
+    var sl = Number(document.getElementById('fSl').value);
+    var tp = Number(document.getElementById('fTp').value);
+    var lot = Number(document.getElementById('fLot').value);
+    var pnl = Number(document.getElementById('fPnl').value) || 0;
+    var exitPrice = Number(document.getElementById('fExit').value);
+    var riskAmount = Number(document.getElementById('fRiskAmount').value);
+    if (![entry,sl,tp,lot,riskAmount].every(Number.isFinite) || entry<=0 || sl<=0 || tp<=0 || lot<=0 || riskAmount<=0) {
+      alert('Please enter valid Entry, Stop Loss, Take Profit and Lot Size values.');
+      return;
+    }
+    if ((direction === 'BUY' && !(sl < entry && tp > entry)) ||
+        (direction === 'SELL' && !(sl > entry && tp < entry))) {
+      alert('Check your levels: BUY needs SL below Entry and TP above Entry. SELL needs SL above Entry and TP below Entry.');
+      return;
+    }
+    if(result!=='OPEN'&&(!Number.isFinite(exitPrice)||exitPrice<=0))exitPrice=result==='WIN'?tp:result==='LOSS'?sl:entry;
+    var autoPnl=result==='OPEN'?null:calculatePnlUsd(pair,direction,entry,exitPrice,lot);
+    if(autoPnl!==null)pnl=autoPnl;
+    var autoRisk=calculatePnlUsd(pair,direction,entry,sl,lot);
+    if(autoRisk!==null)riskAmount=Math.abs(autoRisk);
+    if(result!=='OPEN'&&autoPnl===null&&!(Number.isFinite(pnl)&&pnl!==0)){alert('This market needs a verified broker P&L or contract specification. No guessed result was saved.');return;}
+    var existing = editingId ? trades.find(function(t){return t.id===editingId;}) : null;
+    if (!editingId && result === 'OPEN' && trades.some(function(t){return t.pair===pair && t.result==='OPEN';})) {
+      alert('You already have an OPEN trade for ' + pair + '.');
+      return;
+    }
+    var trade = {
+      id: editingId || String(Date.now()),
+      pair: pair, direction: direction, result: result,
+      strategy: document.getElementById('fStrategy').value,
+      timeframe: document.getElementById('fTimeframe').value,
+      riskAmount: riskAmount,
+      entry: entry, stopLoss: sl, takeProfit: tp, lotSize: lot,
+      exit: result === 'OPEN' ? null : exitPrice,
+      pnl: result === 'OPEN' ? 0 : pnl,
+      rMultiple: result === 'OPEN' ? 0 : Math.round((pnl/(riskAmount||1))*10)/10,
+      dateOpened: existing ? existing.dateOpened : new Date().toISOString(),
+      dateClosed: result === 'OPEN' ? null : (existing && existing.result !== 'OPEN' ? existing.dateClosed : new Date().toISOString()),
+      serverTracked: existing ? !!existing.serverTracked : false,
+      serverTradeId: existing ? (existing.serverTradeId || null) : null,
+      closeReason: existing ? existing.closeReason : null
+    };
+    if (editingId) trades = trades.map(function(t){return t.id===editingId ? trade : t;});
+    else trades.push(trade);
+    persist();
+    if (window.DagboCloud && typeof window.DagboCloud.syncJournalEntry === 'function') {
+      window.DagboCloud.syncJournalEntry(trade);
+    }
+    syncServerTrade(trade);
+    closeForm();
+    renderStats();
+    renderList();
+  };
+  window.filterTrades = function(type) { currentFilter = type; renderList(); };
+  function calculatePnlUsd(pair,direction,entry,exit,lot) {
+    pair=String(pair||'').toUpperCase().replace(/[^A-Z]/g,'');
+    if(![entry,exit,lot].every(Number.isFinite)||entry<=0||exit<=0||lot<=0)return null;
+    var sign=direction==='SELL'?-1:1;
+    if(pair==='XAUUSD'||pair==='GOLD')return (exit-entry)*sign*lot*100;
+    if(!/^[A-Z]{6}$/.test(pair))return null;
+    var base=pair.slice(0,3),quote=pair.slice(3,6);
+    var fxCurrencies=['USD','EUR','GBP','JPY','CHF','CAD','AUD','NZD','SEK','NOK','DKK','SGD','HKD','ZAR','MXN','TRY','PLN','CNY','CNH'];
+    if(fxCurrencies.indexOf(base)<0||fxCurrencies.indexOf(quote)<0)return null;
+    var units=lot*100000;
+    var quotePnl=(exit-entry)*sign*units;
+    if(quote==='USD')return quotePnl;
+    if(base==='USD')return quotePnl/exit;
+    return null;
+  }
+  function updateTradeEstimate() {
+    var pair=document.getElementById('fPair').value,dir=document.getElementById('fDir').value;
+    var e=Number(document.getElementById('fEntry').value),sl=Number(document.getElementById('fSl').value),tp=Number(document.getElementById('fTp').value),lot=Number(document.getElementById('fLot').value);
+    var risk=calculatePnlUsd(pair,dir,e,sl,lot),reward=calculatePnlUsd(pair,dir,e,tp,lot),hint=document.getElementById('tradeCalcHint');
+    if(risk===null||reward===null){hint.textContent='Auto-calculation supports standard 100,000-unit USD-quoted/USD-base forex pairs and XAUUSD at 100 oz per lot. Cross pairs, indices and crypto need verified broker contract specifications or manual P&L.';return;}
+    document.getElementById('fRiskAmount').value=Math.abs(risk).toFixed(2);
+    hint.textContent='Estimated risk at SL: ' + plainMoney(Math.abs(risk)) + ' | Potential reward: ' + plainMoney(Math.abs(reward));
+  }
+
+  async function syncCloudTrades() {
+    try {
+      var subscription = null;
+      if (window.DagboPWA && window.DagboPWA.getSubscription) { try { subscription = await window.DagboPWA.getSubscription(); } catch(e) {} }
+      var response = await fetch('/api/trades?action=list', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({deviceKey:getJournalDeviceKey(),subscription:subscription||undefined})
+      });
+      if (!response.ok) return;
+      var data = await response.json();
+      (data.trades || []).forEach(function(remote) {
+        var local = trades.find(function(t){return t.id === (remote.journalTradeId || remote.id);});
+        if (!local && remote.status === 'CLOSED') {
+          var candidates = trades.filter(function(t){
+            return t.result === 'OPEN' &&
+              String(t.pair).toUpperCase() === String(remote.pair).toUpperCase() &&
+              String(t.direction).toUpperCase() === String(remote.direction).toUpperCase() &&
+              Math.abs(Number(t.entry) - Number(remote.entry)) <= Math.max(0.00001, Math.abs(Number(remote.entry)) * 0.000001);
+          });
+          if (candidates.length === 1) local = candidates[0];
+        }
+        if (local && remote.status === 'CLOSED' && local.result === 'OPEN') {
+          local.result = remote.result || 'CLOSED';
+          local.exit = remote.exit;
+          var autoRemotePnl=calculatePnlUsd(local.pair,local.direction,Number(local.entry),Number(remote.exit),Number(local.lotSize));
+          local.pnl=autoRemotePnl!==null?autoRemotePnl:(Number(remote.pnl)||0);
+          // Count a closed trade from its verified P&L if the server did not return a WIN/LOSS label.
+          const remoteResult = String(remote.result || "").toUpperCase();
+          local.result = ["WIN","LOSS","BREAKEVEN"].includes(remoteResult)
+            ? remoteResult
+            : local.pnl > 0 ? "WIN" : local.pnl < 0 ? "LOSS" : "BREAKEVEN";
+          local.pnlNeedsBrokerReview=autoRemotePnl===null;
+          local.serverTradeId=remote.id;
+          if (Number(local.riskAmount) > 0) {
+            local.rMultiple = Math.round((local.pnl / Number(local.riskAmount)) * 10) / 10;
+          } else {
+            delete local.rMultiple;
+          }
+          local.exit = remote.exit;
+          local.closeReason = remote.closeReason;
+          local.dateClosed = remote.dateClosed;
+          if (window.DagboCloud && typeof window.DagboCloud.syncJournalEntry === 'function') {
+            window.DagboCloud.syncJournalEntry(local);
+          }
+        }
+      });
+      persist();
+      renderStats();
+      renderList();
+    } catch(e) { console.warn('Could not sync cloud trades:', e); }
+  }
+  document.getElementById('currencyUSD').setAttribute('aria-pressed',String(journalCurrency==='USD'));
+  document.getElementById('currencyNGN').setAttribute('aria-pressed',String(journalCurrency==='NGN'));
+  renderStats();renderList();renderFxStatus();refreshUsdNgnRate();setInterval(refreshUsdNgnRate,5*60*1000);
+  trades.filter(function(t){ return t.result === 'OPEN' && !t.serverTracked; }).forEach(function(t){ syncServerOpenTrade(t); });
+  syncCloudTrades();
+  // Keep the journal current while it remains open, and refresh immediately when the user returns.
+  setInterval(syncCloudTrades, 60 * 1000);
+  window.addEventListener('focus', syncCloudTrades);
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) syncCloudTrades(); });
+
+  // A signal hand-off must land on the Journal list, not open an edit form over it.
+  // The trade was already saved by Signals; reveal and highlight that saved row.
+  try {
+    var pendingJournalId = sessionStorage.getItem('dagbo_open_journal_trade');
+    if (pendingJournalId) {
+      sessionStorage.removeItem('dagbo_open_journal_trade');
+      currentFilter = 'ALL';
+      ['f1','f2','f3','f4'].forEach(function(id) {
+        var control = document.getElementById(id);
+        if (control) control.checked = id === 'f1';
+      });
+      renderStats();
+      renderList();
+      var target = Array.prototype.find.call(
+        document.getElementById('tradeList').children,
+        function(card) {
+          return card.textContent.indexOf(String(pendingJournalId)) >= 0 ||
+            (trades.some(function(t){ return t.id === pendingJournalId; }) &&
+             card.textContent.indexOf((trades.find(function(t){ return t.id === pendingJournalId; }) || {}).pair || '\\u0000') >= 0);
+        }
+      );
+      // Trade IDs are not shown in the UI; identify the exact saved trade by pair + timestamp.
+      var pendingTrade = trades.find(function(t){ return String(t.id) === String(pendingJournalId); });
+      if (pendingTrade) {
+        var cards = Array.prototype.slice.call(document.getElementById('tradeList').children);
+        target = cards.find(function(card) {
+          return card.textContent.indexOf(String(pendingTrade.pair || '')) >= 0 &&
+            card.textContent.indexOf(new Date(pendingTrade.dateOpened || 0).toLocaleString('en-GB')) >= 0;
+        }) || target;
+      }
+      if (target) {
+        target.style.outline = '2px solid var(--dg-text)';
+        target.scrollIntoView({behavior:'smooth',block:'center'});
+        setTimeout(function(){ target.style.outline = ''; }, 2200);
+      }
+    }
+  } catch(e) { console.warn('Journal signal hand-off could not be highlighted:', e); }
+
+  // Keep the visible list in sync if another DAGBO page writes to the same origin.
+  window.addEventListener('storage', function(event) {
+    if (event.key !== 'dagbo_journal' || !event.newValue) return;
+    try {
+      var latest = JSON.parse(event.newValue);
+      if (!Array.isArray(latest)) return;
+      trades = latest;
+      renderStats();
+      renderList();
+    } catch(e) { console.warn('Could not refresh Journal after a storage update:', e); }
+  });
+
+  window.addEventListener('dagbo:cloud-sync', function(ev) {
+    if (!ev || !ev.detail || ev.detail.syncing) return;
+    try {
+      var latest = JSON.parse(localStorage.getItem('dagbo_journal') || '[]');
+      if (Array.isArray(latest)) {
+        trades = latest;
+        renderStats();
+        renderList();
+      }
+      var sLatest = JSON.parse(localStorage.getItem('dagbo_settings') || '{}');
+      if (sLatest && typeof sLatest === 'object') {
+        settings = sLatest;
+        initialBalance = Number(settings.accountSize) || 100;
+        renderStats();
+      }
+    } catch (e) {}
+  });
+
+  // Standalone Lot Size & Risk Calculator + Modal Auto-Fill Lot wiring
+  (function initLotCalculator() {
+    var ctrl = window.DagboAppControl;
+    var pairSel = document.getElementById('calcPair');
+    var accIn = document.getElementById('calcAccount');
+    var riskIn = document.getElementById('calcRiskPct');
+    var entryIn = document.getElementById('calcEntry');
+    var slIn = document.getElementById('calcSl');
+    var tpIn = document.getElementById('calcTp');
+    var dirSel = document.getElementById('calcDir');
+    if (!ctrl || !pairSel) return;
+
+    var allCalcPairs = Array.from(new Set(enabledPairs.concat(['XAUUSD','XAGUSD','EURUSD','GBPUSD','USDJPY','GBPJPY','US30','US100','BTCUSD','ETHUSD'])));
+    allCalcPairs.forEach(function(p) {
+      var opt = document.createElement('option');
+      opt.value = p;
+      opt.textContent = p === 'XAUUSD' ? 'GOLD (XAUUSD)' : p;
+      pairSel.appendChild(opt);
+    });
+    if (settings.defaultPair && allCalcPairs.indexOf(settings.defaultPair) >= 0) pairSel.value = settings.defaultPair;
+    accIn.value = Number(settings.accountSize) || 100;
+    riskIn.value = Number(settings.risk) || 1;
+
+    function recalcLotCard() {
+      var res = ctrl.calculateLotSizeAndRisk({
+        pair: pairSel.value,
+        accountSize: Number(accIn.value) || 100,
+        riskPct: Number(riskIn.value) || 1,
+        entry: Number(entryIn.value),
+        sl: Number(slIn.value),
+        tp: Number(tpIn.value)
+      });
+      var lotEl = document.getElementById('calcOutLot');
+      var distEl = document.getElementById('calcOutDist');
+      var riskEl = document.getElementById('calcOutRisk');
+      var rewEl = document.getElementById('calcOutReward');
+      var rrBadge = document.getElementById('calcRrBadge');
+      var noteEl = document.getElementById('calcNote');
+      if (!res.valid) {
+        lotEl.textContent = '0.01';
+        distEl.textContent = '—';
+        riskEl.textContent = plainMoney(res.riskBudgetUsd);
+        rewEl.textContent = '—';
+        rrBadge.textContent = '1:0.00 R:R';
+        noteEl.textContent = res.error || 'Enter valid Entry and Stop Loss prices.';
+        noteEl.style.color = '';
+        return;
+      }
+      lotEl.textContent = res.recommendedLot.toFixed(2);
+      distEl.textContent = res.slPips.toFixed(1) + ' ' + res.unitLabel;
+      riskEl.textContent = plainMoney(res.actualRiskUsd);
+      rewEl.textContent = res.potentialProfitUsd > 0 ? plainMoney(res.potentialProfitUsd) : '—';
+      rrBadge.textContent = res.rrRatio > 0 ? ('1:' + res.rrRatio.toFixed(2) + ' R:R') : 'SL SET';
+      var note = res.contractNote + ' · Target budget ' + plainMoney(res.riskBudgetUsd) + '.';
+      if (res.exceedsBudgetAtMinLot) {
+        note = 'Warning: Min 0.01 lot risks ' + plainMoney(res.actualRiskUsd) + ', above your ' + plainMoney(res.riskBudgetUsd) + ' budget. Widen account or tighten SL.';
+        noteEl.style.color = 'var(--dg-amber-ink)';
+      } else {
+        noteEl.style.color = '';
+      }
+      noteEl.textContent = note;
+    }
+
+    [pairSel, dirSel, accIn, riskIn, entryIn, slIn, tpIn].forEach(function(el) {
+      el.addEventListener('input', recalcLotCard);
+      el.addEventListener('change', recalcLotCard);
+    });
+    recalcLotCard();
+
+    var logBtn = document.getElementById('btnCalcLogToJournal');
+    if (logBtn) {
+      logBtn.addEventListener('click', function() {
+        var eVal = Number(entryIn.value), slVal = Number(slIn.value), tpVal = Number(tpIn.value);
+        if (!Number.isFinite(tpVal) || tpVal <= 0) {
+          var d = Math.abs(eVal - slVal);
+          tpVal = dirSel.value === 'SELL' ? (eVal - d * 2) : (eVal + d * 2);
+        }
+        var res = ctrl.oneTapLogToJournal({
+          pair: pairSel.value,
+          direction: dirSel.value,
+          entry: eVal,
+          sl: slVal,
+          tp1: tpVal,
+          strategy: 'Lot Calculator',
+          timeframe: '15m'
+        });
+        var noteEl = document.getElementById('calcNote');
+        if (!res.ok) {
+          noteEl.textContent = res.error || 'Check Entry, Stop Loss, and Direction.';
+          noteEl.style.color = 'var(--dg-red-ink)';
+          return;
+        }
+        try {
+          trades = JSON.parse(localStorage.getItem('dagbo_journal') || '[]') || [];
+          renderStats();
+          renderList();
+          syncServerOpenTrade(res.trade);
+        } catch (err) {}
+        noteEl.textContent = res.duplicate
+          ? ('An OPEN trade already exists for ' + pairSel.value + '.')
+          : ('✓ Logged ' + res.trade.pair + ' ' + res.trade.direction + ' (' + res.trade.lotSize + ' lots) to Journal.');
+        noteEl.style.color = 'var(--dg-green-ink)';
+      });
+    }
+
+    var autoBtn = document.getElementById('btnAutoFillModalLot');
+    if (autoBtn) {
+      autoBtn.addEventListener('click', function() {
+        var res = ctrl.calculateLotSizeAndRisk({
+          pair: document.getElementById('fPair').value,
+          accountSize: Number(settings.accountSize) || initialBalance,
+          riskPct: Number(settings.risk) || 1,
+          entry: Number(document.getElementById('fEntry').value),
+          sl: Number(document.getElementById('fSl').value),
+          tp: Number(document.getElementById('fTp').value)
+        });
+        var hint = document.getElementById('tradeCalcHint');
+        if (!res.valid) {
+          hint.textContent = res.error;
+          return;
+        }
+        document.getElementById('fLot').value = res.recommendedLot.toFixed(2);
+        document.getElementById('fRiskAmount').value = res.actualRiskUsd.toFixed(2);
+        updateTradeEstimate();
+      });
+    }
+  })();
+})();
+</script>
+<script src="navigation.js" defer></script>
+</body>
+</html>

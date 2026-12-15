@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000" id="themeColor">
+<title>Chart · DAGBO SIGNAL</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/dagbo-orbit.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/dagbo-orbit.svg">
+<link rel="stylesheet" href="dagbo.css">
+<script>
+  (function(){
+    try{
+      var s=JSON.parse(localStorage.getItem('dagbo_settings'))||{};
+      var dark=s.theme!=='light';
+      document.documentElement.setAttribute('data-theme',dark?'dark':'light');
+    }catch(e){document.documentElement.setAttribute('data-theme','dark');}
+  })();
+</script>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;padding:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#000000;color:#FFFFFF;font-family:var(--dg-font)}
+body{display:flex;flex-direction:column;height:100dvh;background:#000000}
+
+.chart-topbar{
+  flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  height:54px;padding:0 14px 0 58px;background:#000000;border-bottom:1px solid #222222;
+  flex-wrap:nowrap;overflow:hidden;
+}
+.chart-brand{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.chart-brand-name{font-size:15px;font-weight:700;letter-spacing:.02em;color:#FFFFFF}
+
+.symbol-select-wrap{display:flex;align-items:center;gap:6px;flex:none}
+.symbol-select{
+  background:#0D0D0D;color:#FFFFFF;border:1px solid #222222;border-radius:10px;
+  padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;outline:none;
+}
+.symbol-select:focus{border-color:#00FF88}
+
+.chart-right{display:flex;align-items:center;gap:8px;flex:none}
+.chart-clock{font-family:var(--dg-mono);font-variant-numeric:tabular-nums;color:#AAAAAA;font-size:12px;font-weight:700;white-space:nowrap}
+
+.chart-stage{
+  flex:1;min-height:0;width:100%;display:flex;position:relative;background:#000000;overflow:hidden;
+}
+
+.chart-viewport{flex:1;min-width:0;height:100%;position:relative;background:#000000}
+#tv-full-chart{position:absolute;inset:0;width:100%;height:100%;background:#000000}
+#tv-full-chart .tradingview-widget-container,#tv-full-chart .tradingview-widget-container__widget{width:100%;height:100%}
+#tv-full-chart iframe{display:block;width:100%!important;height:100%!important;border:0!important}
+
+.chart-bottom{
+  flex:none;height:62px;z-index:50;display:flex;align-items:center;justify-content:space-around;gap:6px;
+  padding:4px 12px max(4px,env(safe-area-inset-bottom));background:#0D0D0D;border-top:1px solid #222222;
+}
+.chart-bottom a{
+  flex:1;max-width:120px;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;color:#AAAAAA;text-decoration:none;font-size:12px;font-weight:600;border-radius:12px;
+}
+.chart-bottom a:hover{color:#FFFFFF;background:#111111}
+.chart-bottom .nav-icon{font-size:18px;line-height:1}
+.chart-bottom a.active,.chart-bottom a.active .nav-icon{color:#00FF88}
+
+@media(max-width:760px){
+  .chart-topbar{padding:0 10px 0 56px;gap:8px}
+  .chart-brand{display:none}
+}
+@media(max-width:440px){
+  .chart-clock{display:none}
+}
+:root[data-theme="light"] body,:root[data-theme="light"] .chart-topbar,:root[data-theme="light"] #tv-full-chart{background:#F6F7F8;color:#111111}
+:root[data-theme="light"] .chart-topbar,:root[data-theme="light"] .chart-bottom{border-color:#E2E4E8}
+:root[data-theme="light"] .chart-bottom,:root[data-theme="light"] .symbol-select{background:#FFFFFF;border-color:#E2E4E8;color:#222222}
+:root[data-theme="light"] .chart-brand-name{color:#111111}
+</style>
+</head>
+<body>
+<header class="chart-topbar">
+  <div class="chart-brand">
+    <span class="chart-brand-name">◈ DAGBO SIGNAL</span>
+  </div>
+  <div class="symbol-select-wrap">
+    <select id="symbolPicker" class="symbol-select" aria-label="Trading Symbol">
+      <option value="XAUUSD">XAUUSD</option>
+      <option value="EURUSD">EURUSD</option>
+      <option value="GBPUSD">GBPUSD</option>
+      <option value="USDJPY">USDJPY</option>
+      <option value="GBPJPY">GBPJPY</option>
+      <option value="AUDUSD">AUDUSD</option>
+      <option value="USDCAD">USDCAD</option>
+      <option value="USDCHF">USDCHF</option>
+      <option value="NZDUSD">NZDUSD</option>
+      <option value="EURJPY">EURJPY</option>
+      <option value="EURGBP">EURGBP</option>
+      <option value="XAGUSD">XAGUSD</option>
+      <option value="BTCUSD">BTCUSD</option>
+      <option value="ETHUSD">ETHUSD</option>
+      <option value="US100">US100</option>
+      <option value="US30">US30</option>
+      <option value="US500">US500</option>
+    </select>
+  </div>
+  <div class="chart-right">
+    <span id="chartKillzoneBadge" class="dg-pill dg-pill--wait" style="min-height:24px;padding:0 8px;font-size:10px;white-space:nowrap">--</span>
+    <span class="chart-clock" id="chart-clock">--:--:-- WAT</span>
+  </div>
+</header>
+
+<div class="chart-stage">
+  <div class="chart-viewport" id="chartViewport">
+    <div id="tv-full-chart">
+      <div class="tradingview-widget-container" style="height:100%;width:100%">
+        <div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<nav class="chart-bottom" aria-label="Chart workspace shortcuts">
+  <a href="signals.html"><span class="nav-icon">⚡</span>Signals</a>
+  <a href="news.html"><span class="nav-icon">▤</span>News</a>
+  <a href="boss1.html"><span class="nav-icon">◈</span>BOSS1</a>
+  <a href="journal.html"><span class="nav-icon">✎</span>Journal</a>
+  <a href="ai.html" class="active"><span class="nav-icon">✦</span>DUM AI</a>
+</nav>
+
+<script src="dagbo-app-control.js"></script>
+<script src="firebase-sync.js"></script>
+<script>
+(function(){
+  'use strict';
+  var ctrl = window.DagboAppControl;
+  var symbols = ctrl.TV_SYMBOLS;
+  var urlParams = new URLSearchParams(window.location.search);
+  var urlPair = urlParams.get('pair');
+  if (urlPair) {
+    ctrl.changeSymbol(urlPair);
+  }
+  var state = ctrl.getChartState();
+  var selected = state.pair || 'XAUUSD';
+  var interval = state.interval || '30';
+
+  var symbolPicker = document.getElementById('symbolPicker');
+  var tvWrap = document.getElementById('tv-full-chart');
+
+  function syncUI() {
+    if (symbolPicker) symbolPicker.value = selected;
+  }
+
+  function renderTradingView() {
+    var host = tvWrap;
+    if (!host) return;
+    var isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    host.innerHTML = '<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div>';
+    var container = host.querySelector('.tradingview-widget-container');
+    var script = document.createElement('script');
+    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+    script.async = true;
+    script.type = 'text/javascript';
+    script.textContent = JSON.stringify({
+      autosize: true,
+      width: '100%',
+      height: '100%',
+      symbol: symbols[selected] || 'OANDA:XAUUSD',
+      interval: interval,
+      timezone: 'Africa/Lagos',
+      theme: isLight ? 'light' : 'dark',
+      style: '1',
+      locale: 'en',
+      withdateranges: false,
+      hide_top_toolbar: false,
+      hide_side_toolbar: false,
+      hide_legend: false,
+      hide_volume: true,
+      allow_symbol_change: true,
+      save_image: true,
+      calendar: false,
+      details: false,
+      hotlist: false,
+      backgroundColor: isLight ? '#F6F7F8' : '#000000',
+      gridColor: isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)',
+      overrides: {
+        'mainSeriesProperties.candleStyle.upColor': '#00FF88',
+        'mainSeriesProperties.candleStyle.downColor': '#FF4444',
+        'mainSeriesProperties.candleStyle.borderUpColor': '#00FF88',
+        'mainSeriesProperties.candleStyle.borderDownColor': '#FF4444',
+        'mainSeriesProperties.candleStyle.wickUpColor': '#00FF88',
+        'mainSeriesProperties.candleStyle.wickDownColor': '#FF4444'
+      },
+      support_host: 'https://www.tradingview.com'
+    });
+    container.appendChild(script);
+  }
+
+  if (symbolPicker) {
+    symbolPicker.addEventListener('change', function(){
+      ctrl.changeSymbol(symbolPicker.value);
+    });
+  }
+
+  function applyControlState(reason) {
+    var st = ctrl.getChartState();
+    var pairChanged = st.pair !== selected;
+    var tfChanged = st.interval !== interval;
+    selected = st.pair;
+    interval = st.interval;
+    syncUI();
+    if (pairChanged || tfChanged || reason === 'applySetupToChart') {
+      renderTradingView();
+    }
+  }
+
+  window.addEventListener('dagbo:app-control', function(ev){ applyControlState(ev && ev.detail && ev.detail.event); });
+  if (typeof BroadcastChannel === 'function') {
+    var bc = new BroadcastChannel('dagbo_app_control');
+    bc.onmessage = function(ev){ applyControlState(ev && ev.data && ev.data.event); };
+  }
+  window.addEventListener('storage', function(ev){
+    if (ev && (ev.key === 'dagbo_chart_state' || ev.key === 'dagbo_chart_drawings' || ev.key === 'dagbo_chart_indicators')) {
+      applyControlState('storage');
+    }
+  });
+
+  window.addEventListener('dagbo:cloud-sync', function(ev){
+    if (ev && ev.detail && !ev.detail.syncing && ev.detail.lastSyncAt) {
+      applyControlState('cloud-sync');
+    }
+  });
+
+  function updateClock(){
+    var parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date());
+    var node = document.getElementById('chart-clock');
+    if (node) node.textContent = parts + ' WAT';
+  }
+
+  function updateKillzoneBadge(){
+    var badge = document.getElementById('chartKillzoneBadge');
+    if (!badge || !ctrl || typeof ctrl.getKillzoneStatus !== 'function') return;
+    var kz = ctrl.getKillzoneStatus();
+    badge.className = 'dg-pill dg-pill--' + (kz.tone || 'wait');
+    badge.textContent = kz.shortLabel + ' · ' + kz.countdownText;
+    badge.title = kz.label + ' (' + kz.nextTransitionLabel + ')';
+  }
+
+  syncUI();
+  renderTradingView();
+  updateClock();
+  updateKillzoneBadge();
+  setInterval(updateClock, 1000);
+  setInterval(updateKillzoneBadge, 15000);
+})();
+</script>
+<script src="navigation.js" defer></script>
+<script src="pwa.js" defer></script>
+</body>
+</html>

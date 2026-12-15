@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000" id="themeColor"><title>DAGBO SIGNAL</title>
+<meta name="description" content="Smart multi-timeframe forex, gold, crypto, and indices signal scanner with DUM AI trading assistant and live TradingView integration.">
+<meta property="og:title" content="DAGBO SIGNAL">
+<meta property="og:description" content="Smart multi-timeframe forex, gold, crypto, and indices signal scanner with DUM AI trading assistant and live TradingView integration.">
+<!-- Sentry browser error monitoring -->
+<script src="https://browser.sentry-cdn.com/latest/bundle.min.js" crossorigin="anonymous"></script>
+<script>
+  if (window.Sentry) {
+    window.Sentry.init({
+      dsn: "https://26cd75b80bc02242934d749dc21f3cc4@o4512550570688512.ingest.us.sentry.io/4512551139082240",
+      environment: "production",
+      sendDefaultPii: false
+    });
+  }
+
+  // One-time Sentry verification: open the app with ?sentry_test=1
+  // The deliberate error is caught and reported, so it will not interrupt app startup.
+  if (window.Sentry && new URLSearchParams(window.location.search).get("sentry_test") === "1") {
+    try {
+      myUndefinedFunction();
+    } catch (error) {
+      window.Sentry.captureException(error);
+      console.info("DAGBO SIGNAL: Sentry test error submitted.");
+    }
+  }
+</script>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icons/dagbo-orbit.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icons/dagbo-orbit.svg"><link rel="stylesheet" href="dagbo.css">
+<script>(function(){try{var s=JSON.parse(localStorage.getItem('dagbo_settings'))||{};document.documentElement.setAttribute('data-theme',s.theme==='dark'?'dark':'light')}catch(e){}})();</script>
+<style>
+body{background:var(--dg-bg);color:var(--dg-text)}
+.dg-page.home-page{max-width:760px;padding-bottom:56px}
+.home-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 3px 22px}
+.home-logo{display:flex;align-items:center;gap:8px;font-weight:850;letter-spacing:.4px;font-size:18px}.home-logo span{color:var(--dg-text-2)}.dagbo-home-mark{width:28px;height:28px;border-radius:50%;display:block}
+.home-tag{font-size:10px;letter-spacing:1.2px;color:var(--dg-text-2);font-weight:700}
+.home-intro{margin:0 3px 20px}
+.home-intro .eyebrow{font-size:10px;letter-spacing:1.5px;color:var(--dg-text-2);font-weight:800}
+.home-intro h1{font-size:clamp(34px,8vw,52px);line-height:1.02;letter-spacing:-1.8px;margin:10px 0 12px;font-weight:780}
+.home-intro p{max-width:520px;color:var(--dg-text-2);font-size:14px;line-height:1.65;margin:0}
+.home-image{width:100%;height:220px;object-fit:cover;display:block;border-radius:5px;filter:saturate(.48) contrast(1.02);background:var(--dg-inset)}
+.home-image-caption{display:flex;justify-content:space-between;gap:10px;color:var(--dg-text-2);font-size:10px;letter-spacing:.7px;text-transform:uppercase;margin:9px 2px 0}
+.home-section{margin:34px 3px 12px}
+.home-section h2{font-size:21px;letter-spacing:-.45px;margin:0;font-weight:720}
+.home-section p{font-size:12px;color:var(--dg-text-2);margin:5px 0 0;line-height:1.5}
+.home-list{border-top:1px solid var(--dg-line)}
+.home-linkrow{display:flex;align-items:center;gap:14px;min-height:70px;padding:12px 4px;border-bottom:1px solid var(--dg-line);text-decoration:none;color:var(--dg-text)}
+.home-linkrow:active{background:var(--dg-fill)}
+.home-icon{width:34px;height:34px;display:grid;place-items:center;flex:none;border:1px solid var(--dg-line);border-radius:50%;font-size:15px;color:var(--dg-text-2)}
+.home-linkrow strong{display:block;font-size:14px;font-weight:650}
+.home-linkrow small{display:block;color:var(--dg-text-2);font-size:11px;margin-top:3px;line-height:1.4}
+.home-arrow{margin-left:auto;color:var(--dg-text-3);font-size:19px}
+.home-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--dg-line);border-bottom:1px solid var(--dg-line)}
+.home-stat{padding:15px 9px 15px 2px}
+.home-stat+.home-stat{border-left:1px solid var(--dg-line);padding-left:13px}
+.home-stat span{display:block;font-size:10px;color:var(--dg-text-2);text-transform:uppercase;letter-spacing:.6px}
+.home-stat strong{display:block;font-size:20px;font-weight:720;margin-top:5px;font-variant-numeric:tabular-nums}
+.home-photo-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.home-photo-card{min-width:0}
+.home-photo-card img{width:100%;height:135px;display:block;object-fit:cover;border-radius:4px;filter:saturate(.42)}
+.home-photo-card strong{display:block;font-size:12px;margin-top:8px}
+.home-photo-card small{display:block;color:var(--dg-text-2);font-size:10px;line-height:1.45;margin-top:4px}
+.home-feature{margin:14px 0 0}
+.home-feature img{width:100%;height:190px;object-fit:cover;display:block;border-radius:4px;filter:saturate(.45)}
+.home-feature-copy{padding:12px 2px 0}
+.home-feature-copy strong{font-size:15px}
+.home-feature-copy p{font-size:12px;color:var(--dg-text-2);line-height:1.6;margin:5px 0 0}
+.home-quote{padding:14px 0;border-top:1px solid var(--dg-line);border-bottom:1px solid var(--dg-line);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.home-quote strong{font-size:14px}.home-quote span{font-size:11px;color:var(--dg-text-2)}
+.home-cta{display:inline-flex;align-items:center;gap:9px;margin-top:14px;padding:11px 15px;border:1px solid var(--dg-line);border-radius:4px;color:var(--dg-text);font-size:12px;font-weight:700;text-decoration:none}
+.home-footer{margin-top:40px;padding:22px 2px;border-top:1px solid var(--dg-line);color:var(--dg-text-2);font-size:11px;line-height:1.7}
+@media(min-width:600px){.home-image{height:300px}.home-photo-card img{height:190px}.home-feature img{height:250px}}
+@media(max-width:360px){.home-image{height:180px}.home-photo-card img{height:110px}.home-stat strong{font-size:17px}}
+
+/* Added lower-homepage editorial sections; original homepage styles remain unchanged */
+.home-more{margin-top:38px}
+.home-more .home-section{margin-top:38px}
+.home-more-photo{margin:15px 0 0}
+.home-more-photo img{width:100%;height:205px;display:block;object-fit:cover;border-radius:4px;filter:saturate(.48) contrast(1.03);background:var(--dg-inset)}
+.home-more-copy{padding:12px 2px 4px}
+.home-more-copy .eyebrow{font-size:9px;letter-spacing:1.4px;color:var(--dg-text-3);font-weight:800;text-transform:uppercase}
+.home-more-copy h3{font-size:17px;letter-spacing:-.3px;margin:5px 0 6px;font-weight:720}
+.home-more-copy p{font-size:12px;line-height:1.65;color:var(--dg-text-2);margin:0}
+.home-more-note{margin:26px 0 0;padding:18px 2px;border-top:1px solid var(--dg-line);border-bottom:1px solid var(--dg-line)}
+.home-more-note strong{display:block;font-size:16px;margin-bottom:6px}
+.home-more-note p{font-size:12px;line-height:1.65;color:var(--dg-text-2);margin:0}
+@media(min-width:600px){.home-more-photo img{height:285px}}
+
+</style>
+</head>
+<body>
+<main class="dg-page home-page">
+ <header class="home-head"><div class="home-logo"><img src="icons/dagbo-orbit.svg" alt="" class="dagbo-home-mark"> DAGBO <span>SIGNAL</span></div><span class="home-tag">TRADING INTELLIGENCE</span></header>
+ <div id="hello" style="color:var(--dg-text-2);font-size:12px;margin:0 3px 18px">Welcome back</div>
+ <section class="home-intro">
+  <div class="eyebrow">SIGNAL WEY NO DEY LIE</div>
+  <h1>Make every<br>trade a plan.</h1>
+  <p>A calm workspace to study the markets, check trade ideas, manage risk and learn from your decisions. Built for Forex, metals, indices, commodities and crypto.</p>
+  <a class="home-cta" href="signals.html">Open signal board <span>→</span></a>
+ </section>
+ <img class="home-image" src="https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1400&q=85" alt="Trading desk with financial market charts" loading="eager">
+ <div class="home-image-caption"><span>Market perspective</span><span>DAGBO SIGNAL · 01</span></div>
+
+ <section class="home-section"><h2>Your trading workspace</h2><p>Everything you need, arranged simply.</p></section>
+ <nav class="home-list" aria-label="Trading workspace">
+  <a class="home-linkrow" href="signals.html"><span class="home-icon">↗</span><span><strong>Signals</strong><small>Market setups, direction and entry planning</small></span><span class="home-arrow">›</span></a>
+  <a class="home-linkrow" href="chart.html"><span class="home-icon">⌁</span><span><strong>Trading Chart</strong><small>Price action, indicators and chart tools</small></span><span class="home-arrow">›</span></a>
+  <a class="home-linkrow" href="news.html"><span class="home-icon">◷</span><span><strong>Market News</strong><small>Economic events and market-moving updates</small></span><span class="home-arrow">›</span></a>
+  <a class="home-linkrow" href="boss1.html"><span class="home-icon">◈</span><span><strong>BOSS1 Edge Engine</strong><small>Market conditions and opportunity analysis</small></span><span class="home-arrow">›</span></a>
+  <a class="home-linkrow" href="ai.html"><span class="home-icon">✳</span><span><strong>DUM</strong><small>Ask questions and understand trading concepts</small></span><span class="home-arrow">›</span></a>
+  <a class="home-linkrow" href="journal.html"><span class="home-icon">▤</span><span><strong>Trading Journal</strong><small>Track trades and review your decisions</small></span><span class="home-arrow">›</span></a>
+  <a class="home-linkrow" href="trader-score.html"><span class="home-icon">◎</span><span><strong>Trader Score</strong><small>Measure consistency and discipline</small></span><span class="home-arrow">›</span></a>
+  <a class="home-linkrow" href="strategy-lab.html"><span class="home-icon">⌘</span><span><strong>Strategy Lab</strong><small>Study and compare trading strategies</small></span><span class="home-arrow">›</span></a>
+  <a class="home-linkrow" href="signal-insights.html"><span class="home-icon">⌖</span><span><strong>Opportunity Intelligence</strong><small>Best Opportunity Finder and Trend Agreement</small></span><span class="home-arrow">›</span></a>
+  <a class="home-linkrow" href="settings.html"><span class="home-icon">⚙</span><span><strong>Settings</strong><small>Personalise your trading workspace</small></span><span class="home-arrow">›</span></a>
+ </nav>
+
+ <section class="home-section"><h2>Your account snapshot</h2><p>Personal figures from your saved settings and journal.</p></section>
+ <div class="home-stats">
+  <div class="home-stat"><span>Account size</span><strong id="statAccount">$100</strong></div>
+  <div class="home-stat"><span>Risk / trade</span><strong id="statRisk">1%</strong></div>
+  <div class="home-stat"><span>Win rate</span><strong id="statWinRate">—</strong></div>
+ </div>
+ <div class="home-list" style="margin-top:10px">
+  <a class="home-linkrow" href="journal.html"><span class="home-icon">▤</span><span><strong>Journal activity</strong><small><b id="statTrades">0</b> trades recorded · <b id="statClosed">0</b> closed</small></span><span class="home-arrow">›</span></a>
+ </div>
+
+ <section class="home-section"><h2>Read the market, not just the chart</h2><p>Use context and confirmation before making a decision.</p></section>
+ <div class="home-photo-row">
+  <div class="home-photo-card"><img src="https://images.unsplash.com/photo-1642790106117-e829e14a795f?auto=format&fit=crop&w=800&q=80" alt="Close-up of financial market data on a screen" loading="lazy"><strong>Market structure</strong><small>Study direction, levels and changing conditions.</small></div>
+  <div class="home-photo-card"><img src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=800&q=80" alt="Financial analysis and data workspace" loading="lazy"><strong>Trade preparation</strong><small>Plan entry, stop loss and target before acting.</small></div>
+ </div>
+ <div class="home-feature">
+  <img src="https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1400&q=80" alt="Professional trading and financial research workspace" loading="lazy">
+  <div class="home-feature-copy"><strong>Understand the event behind the move</strong><p>Use Market News to review scheduled economic releases and important updates. High-impact news can change volatility, spreads and market direction.</p><a class="home-cta" href="news.html">Explore market news →</a></div>
+ </div>
+
+ <section class="home-section"><h2>Build a stronger trading process</h2><p>Good trading is more than finding an entry.</p></section>
+ <div class="home-list">
+  <a class="home-linkrow" href="signal-insights.html"><span class="home-icon">01</span><span><strong>Compare opportunities</strong><small>Review system agreement and timeframe alignment.</small></span><span class="home-arrow">›</span></a>
+  <a class="home-linkrow" href="chart.html"><span class="home-icon">02</span><span><strong>Plan risk first</strong><small>Know your invalidation level before entering a trade.</small></span><span class="home-arrow">›</span></a>
+  <a class="home-linkrow" href="journal.html"><span class="home-icon">03</span><span><strong>Review every decision</strong><small>Record what worked, what failed and what to improve.</small></span><span class="home-arrow">›</span></a>
+ </div>
+
+ <section class="home-section"><h2>Markets in one workspace</h2><p>Explore different asset classes without losing focus.</p></section>
+ <div class="home-quote"><strong>Forex & currency pairs</strong><span>Major · Minor · Crosses</span></div>
+ <div class="home-quote"><strong>Metals & commodities</strong><span>Gold · Silver · Oil</span></div>
+ <div class="home-quote"><strong>Indices</strong><span>Global market benchmarks</span></div>
+ <div class="home-quote"><strong>Crypto assets</strong><span>Bitcoin · Ethereum</span></div>
+
+ <section class="home-section"><h2>Learn. Practise. Improve.</h2><p>Build knowledge and discipline one decision at a time.</p></section>
+ <div class="home-photo-row">
+  <div class="home-photo-card"><img src="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80" alt="Person studying at a desk" loading="lazy"><strong>Keep learning</strong><small>Ask DUM to explain unfamiliar market terms.</small></div>
+  <div class="home-photo-card"><img src="https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=800&q=80" alt="Quiet modern workspace" loading="lazy"><strong>Stay consistent</strong><small>Use your journal and Trader Score to review progress.</small></div>
+ </div>
+ <div class="home-list" style="margin-top:18px">
+  <a class="home-linkrow" href="ai.html"><span class="home-icon">✳</span><span><strong>Ask DUM</strong><small>Get plain-language explanations about trading.</small></span><span class="home-arrow">›</span></a>
+  <a class="home-linkrow" href="strategy-lab.html"><span class="home-icon">⌘</span><span><strong>Explore Strategy Lab</strong><small>Understand how different approaches work.</small></span><span class="home-arrow">›</span></a>
+  <a class="home-linkrow" href="trader-score.html"><span class="home-icon">◎</span><span><strong>Review your Trader Score</strong><small>Check your habits and performance records.</small></span><span class="home-arrow">›</span></a>
+ </div>
+
+
+ <section class="home-section"><h2>Understand what moves the market</h2><p>Build context before looking for an entry. A chart setup is stronger when you understand the session, the news and the broader direction.</p></section>
+ <div class="home-feature"><img src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1400&q=80" alt="Financial analysis dashboard" loading="lazy"><div class="home-feature-copy"><strong>Market structure and price action</strong><p>Study swing highs and lows, break of structure, change of character, support, resistance and liquidity. Let price confirm the idea before you consider a trade.</p></div></div>
+ <section class="home-section"><h2>One market. More than one perspective.</h2><p>DAGBO brings different forms of analysis together instead of relying on one indicator alone.</p></section>
+ <div class="home-list">
+  <div class="home-linkrow"><span class="home-icon">⌁</span><span><strong>Technical indicators</strong><small>Trend, momentum, volatility and volume context.</small></span></div>
+  <div class="home-linkrow"><span class="home-icon">◈</span><span><strong>ICT / Smart Money Concepts</strong><small>Liquidity sweeps, market structure and fair value gaps where candle data supports them.</small></span></div>
+  <div class="home-linkrow"><span class="home-icon">▥</span><span><strong>Patterns and candle reading</strong><small>Engulfing candles, rejection wicks, breakouts and retests.</small></span></div>
+  <div class="home-linkrow"><span class="home-icon">◷</span><span><strong>News and session awareness</strong><small>Check scheduled events and active market sessions before risk decisions.</small></span></div>
+ </div>
+ <div class="home-feature"><img src="https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1400&q=80" alt="Data analytics displayed on a screen" loading="lazy"><div class="home-feature-copy"><strong>Signals with reasons, not just arrows</strong><p>Every generated setup should show its direction, entry plan, invalidation level and the analysis evidence behind it. If the evidence does not agree, waiting is a valid result.</p><a class="home-cta" href="signals.html">Review signal analysis →</a></div></div>
+ <section class="home-section"><h2>Build better trading habits</h2><p>Good trading is a process. Keep your risk controlled, record your decisions and review what worked.</p></section>
+ <div class="home-photo-row">
+  <div class="home-photo-card"><img src="https://images.unsplash.com/photo-1553877522-43269d4ea984?auto=format&fit=crop&w=800&q=80" alt="Team reviewing work and data" loading="lazy"><strong>Plan before entry</strong><small>Know your entry, stop loss, target and risk before you track a setup.</small></div>
+  <div class="home-photo-card"><img src="https://images.unsplash.com/photo-1506784983877-45594efa4cbe?auto=format&fit=crop&w=800&q=80" alt="Notebook and planning desk" loading="lazy"><strong>Review every trade</strong><small>Use the Journal to learn from wins, losses and missed opportunities.</small></div>
+ </div>
+ <section class="home-section"><h2>Start with a simple routine</h2><p>A repeatable process can help keep decisions calm and consistent.</p></section>
+ <div class="home-list">
+  <div class="home-linkrow"><span class="home-icon">01</span><span><strong>Check the calendar</strong><small>Know whether major economic news is approaching.</small></span></div>
+  <div class="home-linkrow"><span class="home-icon">02</span><span><strong>Scan the markets</strong><small>Compare trend, structure, momentum and candle evidence.</small></span></div>
+  <div class="home-linkrow"><span class="home-icon">03</span><span><strong>Wait for confirmation</strong><small>Do not force a trade when the analysis is mixed.</small></span></div>
+  <div class="home-linkrow"><span class="home-icon">04</span><span><strong>Manage risk and record</strong><small>Track your plan and review the outcome in your Journal.</small></span></div>
+ </div>
+ 
+ <div class="home-more" aria-label="More about DAGBO SIGNAL">
+  <section class="home-section"><h2>Understand your decisions with DUM</h2><p>Good analysis should be clear, patient and easy to understand.</p></section>
+  <div class="home-more-photo">
+   <img src="https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=1400&q=85" alt="Artificial intelligence represented by a glowing digital network" loading="lazy">
+   <div class="home-more-copy"><span class="eyebrow">Learn with context</span><h3>Ask better questions. Understand the market.</h3><p>Use DUM to break down trading terms, explore market conditions and understand the reasoning behind an analysis. It is a learning companion, not a promise of profitable trades.</p><a class="home-cta" href="ai.html">Explore DUM →</a></div>
+  </div>
+
+  <section class="home-section"><h2>Make every trade count in your Journal</h2><p>Your trading history should help you see the process behind your results.</p></section>
+  <div class="home-more-photo">
+   <img src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=1400&q=85" alt="Calculator, notebook and financial planning documents" loading="lazy">
+   <div class="home-more-copy"><span class="eyebrow">Track · Review · Improve</span><h3>A clearer picture of your trading performance.</h3><p>Record entries, stop losses, targets and outcomes. Review wins and losses, monitor your balance and learn which decisions deserve repeating or changing.</p><a class="home-cta" href="journal.html">Open trading Journal →</a></div>
+  </div>
+
+  <section class="home-section"><h2>Protect the account before chasing a target</h2><p>Risk management belongs in every trading plan.</p></section>
+  <div class="home-more-photo">
+   <img src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=1400&q=85" alt="Person reviewing a detailed plan and financial documents" loading="lazy">
+   <div class="home-more-copy"><span class="eyebrow">Plan the downside</span><h3>Know your risk before you enter.</h3><p>Set a risk percentage, calculate position size from the stop-loss distance and keep daily limits in view. A disciplined plan can help protect you from impulsive decisions.</p><a class="home-cta" href="settings.html">Review risk settings →</a></div>
+  </div>
+
+  <section class="home-section"><h2>Stay aware of the bigger picture</h2><p>Price can move quickly when important economic information reaches the market.</p></section>
+  <div class="home-more-photo">
+   <img src="https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1400&q=85" alt="Newsroom and current events coverage" loading="lazy">
+   <div class="home-more-copy"><span class="eyebrow">Market intelligence</span><h3>Know what is on the calendar.</h3><p>Review economic events and market updates before making decisions. Be especially careful around high-impact releases, when volatility and spreads can change quickly.</p><a class="home-cta" href="news.html">Explore market news →</a></div>
+  </div>
+
+  <section class="home-section"><h2>Make your workspace feel like yours</h2><p>Keep the tools and preferences that support your own trading routine.</p></section>
+  <div class="home-more-photo">
+   <img src="https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=1400&q=85" alt="Clean modern laptop workspace" loading="lazy">
+   <div class="home-more-copy"><span class="eyebrow">Your platform · Your preferences</span><h3>One workspace, set up your way.</h3><p>Choose your preferred market pair, manage notification preferences, adjust risk controls and switch your Journal balance display between USD and NGN. Currency conversion should use the latest available exchange rate.</p><a class="home-cta" href="settings.html">Personalise DAGBO →</a></div>
+  </div>
+
+  <div class="home-more-note"><strong>Trade with a plan. Learn from every outcome.</strong><p>DAGBO SIGNAL brings market context, analysis tools and trade review into one workspace. Take your time, verify prices with your broker and never risk money you cannot afford to lose.</p></div>
+ </div>
+
+ <footer class="home-footer">DAGBO SIGNAL · SIGNAL WEY NO DEY LIE<br>Market analysis is educational. Signals are not guaranteed results. Always manage risk and verify prices with your broker. DAGBO currently records journal trades; this does not mean a broker order has been placed.</footer>
+</main>
+<script src="dagbo-app-control.js"></script>
+<script src="firebase-sync.js"></script>
+<script src="pwa.js" defer></script>
+<script>
+(function(){
+ function renderHomeStats(){
+  var settings={};try{settings=JSON.parse(localStorage.getItem('dagbo_settings'))||{}}catch(e){}
+  var name=(settings.name||'').replace(/^Oga\s+/i,'');
+  var account=Number(settings.accountSize)||100,risk=Number(settings.risk)||1,hour=new Date().getHours();
+  var greeting=hour<12?'Good morning':(hour<17?'Good afternoon':'Good evening');
+  document.getElementById('hello').textContent=name?greeting+', '+name:greeting;
+  document.getElementById('statAccount').textContent='$'+account.toLocaleString();
+  document.getElementById('statRisk').textContent=risk+'%';
+  try{
+   var trades=JSON.parse(localStorage.getItem('dagbo_journal'))||[];
+   var closed=trades.filter(function(t){return t.result&&t.result!=='OPEN'});
+   if(closed.length){var wins=closed.filter(function(t){return t.result==='WIN'}).length;document.getElementById('statWinRate').textContent=Math.round(wins/closed.length*100)+'%'}
+   else{document.getElementById('statWinRate').textContent='--'}
+   document.getElementById('statTrades').textContent=trades.length;
+   document.getElementById('statClosed').textContent=closed.length;
+  }catch(e){}
+ }
+ renderHomeStats();
+ window.addEventListener('dagbo:cloud-sync', function(ev){
+  if(ev && ev.detail && !ev.detail.syncing && ev.detail.lastSyncAt) renderHomeStats();
+ });
+})();
+</script>
+<script src="navigation.js" defer></script>
+</body></html>

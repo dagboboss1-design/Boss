@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000"><title>Opportunity & Trend Intelligence · DAGBO SIGNAL</title>
+<link rel="manifest" href="manifest.json"><link rel="stylesheet" href="dagbo.css">
+<script>(function(){try{var s=JSON.parse(localStorage.getItem('dagbo_settings'))||{};document.documentElement.setAttribute('data-theme',s.theme==='light'?'light':'dark')}catch(e){document.documentElement.setAttribute('data-theme','dark')}})();</script>
+<style>
+body{background:var(--dg-bg);color:var(--dg-text)}.intel-page{max-width:760px;margin:auto;padding:calc(18px + env(safe-area-inset-top,0px)) 16px 40px}
+.intel-card{background:var(--dg-card);border:1px solid var(--dg-line);border-radius:12px;padding:16px;margin:14px 0}
+.intel-muted{color:var(--dg-text-2);font-size:13px;line-height:1.5}.intel-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--dg-line)}
+.intel-pill{font-size:12px;font-weight:700;border-radius:999px;padding:6px 10px;background:var(--dg-green-soft);border:1px solid rgba(0,255,136,.3);color:var(--dg-green)}.intel-pill.sell{background:var(--dg-red-soft);border-color:rgba(255,68,68,.3);color:var(--dg-red)}
+</style>
+</head>
+<body>
+<main class="intel-page">
+ <div class="dg-top"><div class="dg-brand">◈ DAGBO SIGNAL</div><div class="dg-badge">SIGNAL INTELLIGENCE</div></div>
+ <h1 class="dg-title">Opportunity & Trend Intelligence</h1>
+ <p class="dg-subtitle">Confluence ranking and 5m / 15m direction alignment, based on the latest scans saved on this device.</p>
+ <section class="intel-card">
+  <div class="dg-card__head"><h2 class="dg-card__title">Best Opportunity Finder</h2><span id="bestTf" class="dg-pill">Waiting</span></div>
+  <p class="intel-muted">Ranks only signals that passed the active profile threshold. Scalp 65 · Intraday 70 · Swing 75. The confluence quality score is not a probability of profit.</p>
+  <div id="bestList" class="intel-muted">No saved scan yet. Return to Signals and wait for the scan to finish.</div>
+ </section>
+ <section class="intel-card">
+  <div class="dg-card__head"><h2 class="dg-card__title">Trend Agreement Monitor</h2><span class="dg-pill">5m / 15m</span></div>
+  <p class="intel-muted">Compares the latest saved 5-minute and 15-minute multi-method signal directions. Both scans must have run on this device. 1H / 4H confirmation is not connected.</p>
+  <div id="trendList" class="intel-muted">No saved timeframe comparison yet.</div>
+ </section>
+
+ <section class="intel-card">
+  <div class="dg-card__head"><h2 class="dg-card__title">Smart Pair Hedge</h2><span class="dg-pill">CORRELATION ENGINE</span></div>
+  <p class="intel-muted">Finds two-pair combinations using measured 4H return correlation (minimum ±0.65), shared currency exposure and DXY confirmation when available. Each leg also needs Monthly, Weekly, Daily and 4H alignment plus 4H multi-method confirmation. Each leg has its own Entry, SL and TP.</p>
+  <div id="hedgeList" class="intel-muted">Loading latest pair combinations…</div>
+ </section>
+ <section class="intel-card">
+  <div class="dg-card__head"><h2 class="dg-card__title">Higher-Timeframe Scanner</h2><span class="dg-pill">MONTHLY → 4H</span></div>
+  <p class="intel-muted">A directional signal requires at least 3 of 4 timeframes to agree, including 4H, plus 4H confirmation from RSI, MACD, candlesticks, ICT/SMC structure, liquidity sweeps, FVG and volatility bands.</p>
+  <div id="htfList" class="intel-muted">Loading latest higher-timeframe signals…</div>
+  <div id="htfUpdated" class="intel-muted" style="margin-top:8px"></div>
+ </section>
+
+ <p class="intel-muted">These tools read the existing DAGBO signal engine. They do not create a trade or guarantee a winning result. Refresh the Signals page to update the source scan.</p>
+ <button id="refreshIntel" class="dg-btn dg-btn--primary dg-btn--block">Refresh saved results</button>
+ <a class="dg-row dg-row--link" href="signals.html" style="margin-top:12px"><span class="dg-row__body"><span class="dg-row__title">← Back to Signals</span></span></a>
+</main>
+<script>
+(function(){
+ function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback}catch(e){return fallback}}
+ var TF_LABELS={'5':'5m','15':'15m','30':'30m','60':'1h','240':'4h','1day':'1D','1week':'1W'};
+ var TF_MS={'5':300000,'15':900000,'30':1800000,'60':3600000,'240':14400000,'1day':86400000,'1week':604800000};
+ function directionOf(value){var v=String(value||'').toUpperCase();return v.indexOf('BUY')>=0?'BUY':v.indexOf('SELL')>=0?'SELL':'WAIT'}
+ function freshLevels(levels,tf,pair,direction){
+  if(direction!=='BUY'&&direction!=='SELL')return null;
+  var level=levels[String(tf)+':'+pair];if(!level||directionOf(level.direction)!==direction)return null;
+  var stamp=Date.parse(level.updatedAt||''),age=Date.now()-stamp,maxAge=(TF_MS[String(tf)]||900000)*2;
+  if(!Number.isFinite(stamp)||age<0||age>maxAge)return null;
+  if(![Number(level.entry),Number(level.sl),Number(level.tp)].every(Number.isFinite))return null;
+  return level;
+ }
+ function render(){
+  var levels=read('dagbo_signal_trade_levels',{}),saved=read('dagbo_best_opportunities',null),best=document.getElementById('bestList');
+  best.textContent='';
+  if(saved&&Array.isArray(saved.items)){
+   document.getElementById('bestTf').textContent=(TF_LABELS[String(saved.timeframe)]||String(saved.timeframe))+' scan';
+   if(!saved.items.length){best.textContent='No setup currently meets the active profile threshold. Wait for confirmation.'}
+   saved.items.forEach(function(item,index){
+    var row=document.createElement('div');row.className='intel-row';
+    var left=document.createElement('div');var name=document.createElement('strong');name.textContent=(index+1)+'. '+item.pair;
+    var detail=document.createElement('div');detail.className='intel-muted';var lv=freshLevels(levels,saved.timeframe,item.pair,item.direction);detail.textContent=item.score+'/'+(item.totalMethods||12)+' confluence points · '+(item.quality||'')+' '+(item.confidence||0)+'% · '+(lv?'Entry '+lv.entry+' · SL '+lv.sl+' · TP '+lv.tp:'Trade levels unavailable or expired — refresh the scan');
+    left.appendChild(name);left.appendChild(detail);
+    var pill=document.createElement('span');pill.className='intel-pill'+(item.direction==='SELL'?' sell':'');pill.textContent=item.signal;
+    row.appendChild(left);row.appendChild(pill);best.appendChild(row);
+   });
+  }else{best.textContent='No saved scan yet. Return to Signals and wait for the scan to finish.'}
+  var snaps=read('dagbo_signal_tf_snapshots',{}),five=snaps['5']||{},fifteen=snaps['15']||{},pairs=Array.from(new Set(Object.keys(five).concat(Object.keys(fifteen)))),trend=document.getElementById('trendList');
+  trend.textContent='';
+  if(!pairs.length){trend.textContent='No saved timeframe comparison yet. Run both 5m and 15m scans on the Signals page.';return;}
+  pairs.forEach(function(pair){
+   var a=directionOf(five[pair]),b=directionOf(fifteen[pair]);
+   var status=a===b&&a!=='WAIT'?'ALIGNED':a==='WAIT'||b==='WAIT'?'INCOMPLETE':'CONFLICT';
+   var fiveLevel=freshLevels(levels,'5',pair,a),fifteenLevel=freshLevels(levels,'15',pair,b);
+   var fiveText='5m '+a+(a==='WAIT'?'':fiveLevel?' · Entry '+fiveLevel.entry+' · SL '+fiveLevel.sl+' · TP '+fiveLevel.tp:' · levels unavailable');
+   var fifteenText='15m '+b+(b==='WAIT'?'':fifteenLevel?' · Entry '+fifteenLevel.entry+' · SL '+fifteenLevel.sl+' · TP '+fifteenLevel.tp:' · levels unavailable');
+   var row=document.createElement('div');row.className='intel-row';
+   var name=document.createElement('strong');name.textContent=pair;
+   var value=document.createElement('span');value.className='intel-muted';value.textContent=fiveText+' | '+fifteenText+' · '+status;
+   row.appendChild(name);row.appendChild(value);trend.appendChild(row);
+  });
+ }
+
+ async function loadPairIntelligence(){
+  var hedge=document.getElementById('hedgeList'),htf=document.getElementById('htfList'),updated=document.getElementById('htfUpdated');
+  try{
+   var response=await fetch('/api/pair-intelligence',{cache:'no-store'});
+   var data=await response.json(),snap=data&&data.snapshot;
+   hedge.textContent='';htf.textContent='';
+   if(!response.ok||!snap){hedge.textContent='No pair scan saved yet. The scheduled market scanner must complete first.';htf.textContent='No HTF scan saved yet.';return;}
+   if(!Array.isArray(snap.combos)||!snap.combos.length){hedge.textContent='No qualifying two-pair combination right now. DAGBO requires correlation of at least 0.65 and HTF confirmation; it will wait rather than force a trade.';}
+   (snap.combos||[]).forEach(function(combo){
+    var card=document.createElement('div');card.className='intel-row';card.style.display='block';
+    var title=document.createElement('strong');title.textContent=combo.legs.map(function(x){return x.direction+' '+x.pair}).join('  +  ');
+    var detail=document.createElement('div');detail.className='intel-muted';detail.textContent=(combo.relationship||'')+' correlation '+combo.correlation+' · HTF '+combo.agreement+' · USD exposure '+combo.sharedUsdExposure+' · DXY D '+(combo.dxyDirections&&combo.dxyDirections.Daily||'—')+' / 4H '+(combo.dxyDirections&&combo.dxyDirections['4H']||'—');
+    card.appendChild(title);card.appendChild(detail);
+    combo.legs.forEach(function(leg){
+     var line=document.createElement('div');line.className='intel-muted';line.textContent=leg.pair+' '+leg.direction+' · Entry '+leg.entry+' · SL '+leg.stopLoss+' · TP '+leg.takeProfit;card.appendChild(line);
+    });
+    var note=document.createElement('div');note.className='intel-muted';note.style.marginTop='5px';note.textContent=combo.riskNote||'Check combined exposure and position sizing.';card.appendChild(note);hedge.appendChild(card);
+   });
+   if(!Array.isArray(snap.htfSignals)||!snap.htfSignals.length){htf.textContent='No pair currently has 3-of-4 timeframe agreement including 4H.';}
+   (snap.htfSignals||[]).forEach(function(signal){
+    var row=document.createElement('div');row.className='intel-row';
+    var left=document.createElement('div'),name=document.createElement('strong');name.textContent=signal.direction+' '+signal.pair;
+    var detail=document.createElement('div');detail.className='intel-muted';detail.textContent='M '+signal.timeframes.Monthly+' · W '+signal.timeframes.Weekly+' · D '+signal.timeframes.Daily+' · 4H '+signal.timeframes['4H']+' · '+signal.agreement+' HTF · 4H methods '+(signal.methodAgreement||'—');
+    left.appendChild(name);left.appendChild(detail);
+    var price=document.createElement('div');price.className='intel-muted';price.textContent='Entry '+signal.entry+' · SL '+signal.stopLoss+' · TP '+signal.takeProfit;
+    row.appendChild(left);row.appendChild(price);htf.appendChild(row);
+   });
+   updated.textContent='Updated '+new Date(snap.updatedAt).toLocaleString()+' · Source: '+snap.source;
+  }catch(e){hedge.textContent='Could not load pair analysis. Try again after the next scheduled scan.';htf.textContent='HTF data is temporarily unavailable.';}
+ }
+
+ document.getElementById('refreshIntel').addEventListener('click',function(){render();loadPairIntelligence();});render();loadPairIntelligence();
+
+})();
+</script>
+<script src="navigation.js" defer></script>
+</body></html>
