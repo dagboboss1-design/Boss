@@ -997,3 +997,1120 @@ async function startServer(): Promise<void> {
       if (logoDataUrl) {
         parsed.html = parsed.html.replaceAll("__DAGBO_USER_LOGO__", logoDataUrl);
       }
+      res.json(parsed);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "Failed to generate app with Gemini API.";
+      const status =
+        typeof err === "object" &&
+        err !== null &&
+        "status" in err &&
+        typeof (err as { status: unknown }).status === "number"
+          ? (err as { status: number }).status
+          : 500;
+
+      res.status(status >= 400 && status < 600 ? status : 500).json({
+        error: message,
+        code: "GEMINI_API_ERROR",
+      });
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Full-Stack Multi-File React/TS + Node + SQLite + Live Hosted URL Routes
+  // ---------------------------------------------------------------------------
+
+  app.get("/api/projects", (_req, res) => {
+    try {
+      const hosted = listHostedProjects().map(({ manifest, files }) => ({
+        ...manifest,
+        hostedUrl: `/hosted/${manifest.slug}/`,
+        files,
+      }));
+      res.json({ projects: hosted });
+    } catch (err: unknown) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Failed to list hosted projects.",
+      });
+    }
+  });
+
+  app.post("/api/projects/compile", async (req, res) => {
+    const body = (req.body || {}) as {
+      slug?: string;
+      name?: string;
+      targetApp?: string;
+      template?: string;
+      whatsapp?: string;
+      accentColor?: string;
+      summary?: string;
+      designNotes?: string;
+      features?: string[];
+      modulesUsed?: string[];
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+      dbTables?: string[];
+      apiEndpoints?: string[];
+      primaryTable?: string;
+      buildMode?: "manus-ai" | "strong-code";
+      files?: ProjectFile[];
+      seedRecords?: DbSeedRecord[];
+    };
+
+    const slug = (body.slug || "").trim().toLowerCase();
+    if (!isValidSlug(slug)) {
+      res.status(400).json({ error: "Invalid project slug for hosting." });
+      return;
+    }
+
+    const files = Array.isArray(body.files) ? body.files : [];
+    if (files.length === 0) {
+      res.status(400).json({ error: "Provide project source files to compile." });
+      return;
+    }
+
+    try {
+      const now = new Date().toISOString();
+      const existing = readProjectManifest(slug);
+      const manifest: HostedProjectManifest = {
+        slug,
+        name: (body.name || slug).trim(),
+        targetApp: (body.targetApp || "Custom App").trim(),
+        template: (body.template || "Clone Any App").trim(),
+        whatsapp: (body.whatsapp || "2348101234567").trim(),
+        accentColor: (body.accentColor || "#00FF88").trim(),
+        summary: (body.summary || "").trim(),
+        designNotes: (body.designNotes || "").trim(),
+        features: Array.isArray(body.features) ? body.features : [],
+        modulesUsed: Array.isArray(body.modulesUsed) ? body.modulesUsed : [],
+        dependencies: body.dependencies || {},
+        devDependencies: body.devDependencies || {},
+        dbTables: Array.isArray(body.dbTables) ? body.dbTables : ["records", "transactions"],
+        apiEndpoints: Array.isArray(body.apiEndpoints) ? body.apiEndpoints : [],
+        primaryTable: (body.primaryTable || "posts").trim(),
+        createdAt: existing?.createdAt || now,
+        updatedAt: now,
+        buildMode: body.buildMode === "manus-ai" ? "manus-ai" : "strong-code",
+      };
+
+      writeProjectFiles(slug, files);
+      saveProjectManifest(slug, manifest);
+      seedProjectDatabase(slug, Array.isArray(body.seedRecords) ? body.seedRecords : []);
+
+      const bundleResult = await bundleHostedProject(slug);
+      if (!bundleResult.ok) {
+        res.status(422).json({
+          error: `TypeScript/React build error: ${bundleResult.errors.join("; ")}`,
+          compileErrors: bundleResult.errors,
+        });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        slug,
+        hostedUrl: `/hosted/${slug}/`,
+        bundleBytes: bundleResult.bundleBytes,
+        manifest,
+        files: readProjectFiles(slug),
+      });
+    } catch (err: unknown) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Failed to compile and host project.",
+      });
+    }
+  });
+
+  app.post("/api/build-fullstack", async (req, res) => {
+    const body = (req.body || {}) as BuildAppRequestBody & { extraPackages?: string[] };
+    const appName = (body.appName || "Dagbo App").trim().slice(0, 80);
+    const targetAppName = (body.targetAppName || "").trim().slice(0, 120);
+    const targetUrl = (body.targetUrl || "").trim().slice(0, 400);
+    const template = ((body.template || "Clone Any App").trim() as AppTemplate);
+    const whatsapp = (body.whatsapp || "2348000000000").replace(/[^\d]/g, "") || "2348000000000";
+    const accentColor = /^#[0-9a-fA-F]{6}$/.test(body.accentColor || "")
+      ? (body.accentColor as string)
+      : "#00FF88";
+    const logoSymbol = ((body.logoSymbol || "bolt").trim() as LogoSymbol);
+    const logoDataUrl =
+      typeof body.logoDataUrl === "string" && body.logoDataUrl.startsWith("data:image/")
+        ? body.logoDataUrl.slice(0, 200_000)
+        : "";
+    const bigPrompt = (body.bigPrompt || "").trim().slice(0, 3000);
+    const pidginMode = Boolean(body.pidginMode);
+    const extraPackages = Array.isArray(body.extraPackages)
+      ? body.extraPackages.filter((p): p is string => typeof p === "string").slice(0, 10)
+      : [];
+
+    const ai = createGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error:
+          "AI Studio GEMINI_API_KEY is not configured in Settings > Secrets. Add your key or click Instant Full-Stack Compile.",
+        code: "MISSING_API_KEY",
+      });
+      return;
+    }
+
+    const scaffold = buildFullStackScaffold({
+      appName,
+      targetAppName,
+      targetUrl,
+      template,
+      whatsapp,
+      accentColor,
+      logoSymbol,
+      logoDataUrl: logoDataUrl || undefined,
+      bigPrompt,
+      pidginMode,
+      extraPackages,
+    });
+
+    const urlInspection = targetUrl ? await inspectTargetUrl(targetUrl) : "";
+
+    const systemInstruction = [
+      "You are the DAGBO MANUS ENGINE Full-Stack React/TypeScript Architect.",
+      "You are building `src/components/DomainWorkspace.tsx` for a complete multi-file React 19 + TypeScript + Express + SQLite application.",
+      "CRITICAL CONTRACT for `src/components/DomainWorkspace.tsx`:",
+      "- Only import from `'react'` and `'lucide-react'` and `import type { AppRecord, LangMode } from '../types';`.",
+      "- Export `export const DomainWorkspace: React.FC<DomainWorkspaceProps>` with this EXACT props interface:",
+      "  interface DomainWorkspaceProps {",
+      "    appName: string;",
+      "    targetApp: string;",
+      "    whatsapp: string;",
+      "    lang: LangMode;",
+      "    userHandle: string;",
+      "    records: AppRecord[];",
+      "    loading: boolean;",
+      "    onAddRecord: (title: string, payload: Record<string, unknown>) => Promise<void>;",
+      "    onOpenPay: (title: string, amount: number) => void;",
+      "  }",
+      "- Use existing CSS classes (`.card`, `.card-title`, `.muted`, `.btn`, `.btn-accent`, `.btn-ghost`, `.btn-wa`, `.grid-2`, `.row-item`, `.stat-num`) or clean inline React styles using `var(--accent)`, `var(--surface)`, `var(--surface-2)`, `var(--border)`, `var(--text)`, `var(--muted)`.",
+      "- Replicate ALL key workflows of the target app (feed/posts, AI workbench, video player, e-commerce catalog/cart, playable `<canvas>` game, trading signals, wallet ledger, etc.) wired to `records`, `onAddRecord`, `onOpenPay` (Opay/Palmpay), WhatsApp (`https://wa.me/${whatsapp}`), and `lang === 'pcm'` Pidgin labels!",
+      "- Zero `window.alert`, zero `window.prompt`, zero dead buttons, valid TypeScript strict syntax.",
+    ].join("\n");
+
+    const promptText = [
+      `Target App to Clone: ${targetAppName || template}`,
+      `Custom Brand Name: ${appName}`,
+      `Accent Color: ${accentColor}`,
+      `WhatsApp: ${whatsapp}`,
+      `Primary SQLite Table Seed Example: ${JSON.stringify(scaffold.seedRecords)}`,
+      urlInspection ? `\nInspected Target URL:\n${urlInspection}` : "",
+      bigPrompt ? `\nBig Prompt Instructions:\n${bigPrompt}` : "",
+      body.screenshotBase64
+        ? "\nCopyCoder Screenshot Attached: Mirror the layout hierarchy, cards, and interactive tools shown in the screenshot."
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const input =
+      body.screenshotBase64 && body.screenshotMimeType
+        ? [
+            {
+              type: "image" as const,
+              mime_type: body.screenshotMimeType,
+              data: body.screenshotBase64,
+            },
+            { type: "text" as const, text: promptText },
+          ]
+        : promptText;
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: getModelName(body.model),
+        input,
+        system_instruction: systemInstruction,
+        generation_config: { thinking_level: "low" },
+        store: false,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
+            properties: {
+              domainWorkspaceTsx: {
+                type: "string",
+                description: "Complete valid TypeScript/React TSX file for src/components/DomainWorkspace.tsx",
+              },
+              summary: { type: "string" },
+              designNotes: { type: "string" },
+              features: { type: "array", items: { type: "string" } },
+              modulesUsed: { type: "array", items: { type: "string" } },
+              seedRecords: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    title: { type: "string" },
+                    subtitle: { type: "string" },
+                    priceOrMetric: { type: "string" },
+                  },
+                  required: ["title", "subtitle", "priceOrMetric"],
+                },
+              },
+            },
+            required: [
+              "domainWorkspaceTsx",
+              "summary",
+              "designNotes",
+              "features",
+              "modulesUsed",
+              "seedRecords",
+            ],
+          },
+        },
+      });
+
+      const raw = interaction.output_text?.trim();
+      if (!raw) {
+        res.status(502).json({ error: "Gemini returned an empty full-stack response." });
+        return;
+      }
+
+      const parsed = JSON.parse(raw) as {
+        domainWorkspaceTsx: string;
+        summary: string;
+        designNotes: string;
+        features: string[];
+        modulesUsed: string[];
+        seedRecords: Array<{ title: string; subtitle: string; priceOrMetric: string }>;
+      };
+
+      const updatedFiles = scaffold.files.map((f) =>
+        f.path === "src/components/DomainWorkspace.tsx" && parsed.domainWorkspaceTsx?.trim()
+          ? { ...f, content: parsed.domainWorkspaceTsx }
+          : f
+      );
+
+      const primaryTable = scaffold.seedRecords[0]?.table_name || "posts";
+      const aiSeeds: DbSeedRecord[] =
+        Array.isArray(parsed.seedRecords) && parsed.seedRecords.length > 0
+          ? parsed.seedRecords.slice(0, 6).map((s) => ({
+              table_name: primaryTable,
+              title: String(s.title || "Item").slice(0, 120),
+              payload: {
+                body: String(s.subtitle || ""),
+                metric: String(s.priceOrMetric || ""),
+              },
+            }))
+          : scaffold.seedRecords;
+
+      const slug = scaffold.slug;
+      const now = new Date().toISOString();
+      const manifest: HostedProjectManifest = {
+        slug,
+        name: appName,
+        targetApp: targetAppName || template,
+        template,
+        whatsapp,
+        accentColor,
+        summary: parsed.summary || scaffold.summary,
+        designNotes: parsed.designNotes || scaffold.designNotes,
+        features:
+          Array.isArray(parsed.features) && parsed.features.length > 0
+            ? parsed.features
+            : scaffold.features,
+        modulesUsed:
+          Array.isArray(parsed.modulesUsed) && parsed.modulesUsed.length > 0
+            ? parsed.modulesUsed
+            : scaffold.modulesUsed,
+        dependencies: scaffold.dependencies,
+        devDependencies: scaffold.devDependencies,
+        dbTables: scaffold.dbTables,
+        apiEndpoints: scaffold.apiEndpoints,
+        primaryTable,
+        createdAt: now,
+        updatedAt: now,
+        buildMode: "manus-ai",
+      };
+
+      writeProjectFiles(slug, updatedFiles);
+      saveProjectManifest(slug, manifest);
+      seedProjectDatabase(slug, aiSeeds);
+
+      let bundleResult = await bundleHostedProject(slug);
+
+      // Step 7 Inspector Auto-Repair if esbuild catches a TypeScript/JSX issue
+      if (!bundleResult.ok) {
+        try {
+          const repair = await ai.interactions.create({
+            model: getModelName(body.model),
+            input: `Fix these esbuild TypeScript/JSX errors in src/components/DomainWorkspace.tsx:\n${bundleResult.errors.join("\n")}\n\nCode:\n${parsed.domainWorkspaceTsx}`,
+            system_instruction: systemInstruction,
+            generation_config: { thinking_level: "low" },
+            store: false,
+            response_format: {
+              type: "text",
+              mime_type: "application/json",
+              schema: {
+                type: "object",
+                properties: {
+                  fixedCode: { type: "string" },
+                },
+                required: ["fixedCode"],
+              },
+            },
+          });
+          const repairedJson = JSON.parse(repair.output_text?.trim() || "{}") as {
+            fixedCode?: string;
+          };
+          if (repairedJson.fixedCode) {
+            writeProjectFiles(slug, [
+              {
+                path: "src/components/DomainWorkspace.tsx",
+                content: repairedJson.fixedCode,
+                language: "tsx",
+              },
+            ]);
+            bundleResult = await bundleHostedProject(slug);
+          }
+        } catch {
+          // Fall through to report bundleResult error cleanly
+        }
+      }
+
+      if (!bundleResult.ok) {
+        res.status(422).json({
+          error: `Build check caught TypeScript/JSX errors: ${bundleResult.errors.join("; ")}`,
+          compileErrors: bundleResult.errors,
+        });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        slug,
+        hostedUrl: `/hosted/${slug}/`,
+        bundleBytes: bundleResult.bundleBytes,
+        manifest,
+        files: readProjectFiles(slug),
+      });
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "Failed to build full-stack app.";
+      res.status(500).json({ error: message });
+    }
+  });
+
+  app.put("/api/projects/:slug/file", async (req, res) => {
+    const slug = String(req.params.slug || "").trim().toLowerCase();
+    const body = (req.body || {}) as { path?: string; content?: string };
+    const filePath = (body.path || "").trim();
+    const content = typeof body.content === "string" ? body.content : "";
+
+    if (!isValidSlug(slug)) {
+      res.status(400).json({ error: "Invalid project slug." });
+      return;
+    }
+
+    try {
+      const absPath = resolveSafeProjectPath(slug, filePath);
+      fs.mkdirSync(path.dirname(absPath), { recursive: true });
+      fs.writeFileSync(absPath, content, "utf-8");
+
+      const manifest = readProjectManifest(slug);
+      if (manifest) {
+        if (filePath === "package.json") {
+          try {
+            const parsedPkg = JSON.parse(content) as {
+              dependencies?: Record<string, string>;
+              devDependencies?: Record<string, string>;
+            };
+            if (parsedPkg.dependencies) manifest.dependencies = parsedPkg.dependencies;
+            if (parsedPkg.devDependencies) manifest.devDependencies = parsedPkg.devDependencies;
+          } catch {
+            // Keep existing manifest deps if JSON edited mid-flight
+          }
+        }
+        manifest.updatedAt = new Date().toISOString();
+        saveProjectManifest(slug, manifest);
+      }
+
+      const bundleResult = await bundleHostedProject(slug);
+      res.json({
+        ok: bundleResult.ok,
+        compileErrors: bundleResult.errors,
+        bundleBytes: bundleResult.bundleBytes,
+        files: readProjectFiles(slug),
+        manifest: readProjectManifest(slug),
+        language: inferLanguageFromPath(filePath),
+      });
+    } catch (err: unknown) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : "Failed to save file.",
+      });
+    }
+  });
+
+  app.post("/api/projects/:slug/npm-install", async (req, res) => {
+    const slug = String(req.params.slug || "").trim().toLowerCase();
+    const body = (req.body || {}) as { packageName?: string };
+    const packageName = (body.packageName || "").trim();
+
+    if (!isValidSlug(slug)) {
+      res.status(400).json({ error: "Invalid project slug." });
+      return;
+    }
+
+    try {
+      const result = await installProjectPackage(slug, packageName);
+      res.json({
+        ok: true,
+        packageName,
+        dependencies: result.dependencies,
+        bundleOk: result.bundleResult.ok,
+        compileErrors: result.bundleResult.errors,
+        files: readProjectFiles(slug),
+        manifest: readProjectManifest(slug),
+      });
+    } catch (err: unknown) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : "Failed to install npm package.",
+      });
+    }
+  });
+
+  app.delete("/api/projects/:slug", (req, res) => {
+    const slug = String(req.params.slug || "").trim().toLowerCase();
+    if (!isValidSlug(slug)) {
+      res.status(400).json({ error: "Invalid project slug." });
+      return;
+    }
+    try {
+      deleteHostedProject(slug);
+      res.json({ ok: true });
+    } catch (err: unknown) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Failed to delete project.",
+      });
+    }
+  });
+
+  // Push all multi-file project files to GitHub in one atomic commit
+  app.post("/api/github/push-project", async (req, res) => {
+    const token = req.header("x-github-token")?.trim();
+    if (!token) {
+      res.status(401).json({
+        error: "A GitHub Personal Access Token is required to push multi-file projects.",
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      owner?: string;
+      repo?: string;
+      branch?: string;
+      commitMessage?: string;
+      files?: ProjectFile[];
+    };
+
+    const owner = (body.owner || "").trim();
+    const repo = (body.repo || "").trim();
+    const branch = (body.branch || "main").trim();
+    const commitMessage =
+      (body.commitMessage || "").trim() || "feat: push full-stack app via DAGBO MANUS ENGINE";
+    const files = Array.isArray(body.files) ? body.files : [];
+
+    if (
+      !isValidGitHubSegment(owner) ||
+      !isValidGitHubSegment(repo) ||
+      !isValidBranchName(branch) ||
+      files.length === 0
+    ) {
+      res.status(400).json({ error: "Provide valid owner, repo, branch, and project files." });
+      return;
+    }
+
+    try {
+      let refRes = await fetchWithTimeout(
+        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/ref/heads/${encodeURIComponent(branch)}`,
+        { headers: githubHeaders(token) }
+      );
+
+      // If repository is empty or branch doesn't exist yet, seed README.md first via Contents API
+      if (refRes.status === 404 || refRes.status === 409) {
+        const initRes = await fetchWithTimeout(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/README.md`,
+          {
+            method: "PUT",
+            headers: {
+              ...githubHeaders(token),
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              message: "chore: initialize repository",
+              content: Buffer.from(`# ${repo}\nBuilt with DAGBO MANUS ENGINE\n`, "utf-8").toString("base64"),
+              branch,
+            }),
+          }
+        );
+        if (!initRes.ok) {
+          const initErr = (await safeParseJson<{ message?: string }>(initRes)) || {};
+          res.status(initRes.status).json({
+            error: initErr.message || "Could not initialize GitHub repository branch.",
+          });
+          return;
+        }
+        refRes = await fetchWithTimeout(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/ref/heads/${encodeURIComponent(branch)}`,
+          { headers: githubHeaders(token) }
+        );
+      }
+
+      const refData = (await safeParseJson<{ object?: { sha?: string }; message?: string }>(refRes)) || {};
+      if (!refRes.ok || !refData.object?.sha) {
+        res.status(refRes.status || 400).json({
+          error: refData.message || `Could not resolve branch "${branch}".`,
+        });
+        return;
+      }
+
+      const baseCommitSha = refData.object.sha;
+      const commitInfoRes = await fetchWithTimeout(
+        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/commits/${encodeURIComponent(baseCommitSha)}`,
+        { headers: githubHeaders(token) }
+      );
+      const commitInfo = (await safeParseJson<{ tree?: { sha?: string } }>(commitInfoRes)) || {};
+
+      const treeEntries: Array<{ path: string; mode: string; type: string; sha: string }> = [];
+      for (const f of files) {
+        if (!isValidFilePath(f.path)) continue;
+        const blobRes = await fetchWithTimeout(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/blobs`,
+          {
+            method: "POST",
+            headers: {
+              ...githubHeaders(token),
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              content: f.content,
+              encoding: "utf-8",
+            }),
+          }
+        );
+        const blobData = (await safeParseJson<{ sha?: string; message?: string }>(blobRes)) || {};
+        if (!blobRes.ok || !blobData.sha) {
+          res.status(blobRes.status || 500).json({
+            error: blobData.message || `Failed to upload ${f.path} to GitHub.`,
+          });
+          return;
+        }
+        treeEntries.push({
+          path: f.path,
+          mode: "100644",
+          type: "blob",
+          sha: blobData.sha,
+        });
+      }
+
+      const treeRes = await fetchWithTimeout(
+        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees`,
+        {
+          method: "POST",
+          headers: {
+            ...githubHeaders(token),
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            base_tree: commitInfo.tree?.sha,
+            tree: treeEntries,
+          }),
+        }
+      );
+      const treeData = (await safeParseJson<{ sha?: string; message?: string }>(treeRes)) || {};
+      if (!treeRes.ok || !treeData.sha) {
+        res.status(treeRes.status || 500).json({
+          error: treeData.message || "Failed to create Git tree.",
+        });
+        return;
+      }
+
+      const newCommitRes = await fetchWithTimeout(
+        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/commits`,
+        {
+          method: "POST",
+          headers: {
+            ...githubHeaders(token),
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            message: commitMessage,
+            tree: treeData.sha,
+            parents: [baseCommitSha],
+          }),
+        }
+      );
+      const newCommitData =
+        (await safeParseJson<{ sha?: string; html_url?: string; message?: string }>(newCommitRes)) || {};
+      if (!newCommitRes.ok || !newCommitData.sha) {
+        res.status(newCommitRes.status || 500).json({
+          error: newCommitData.message || "Failed to create Git commit.",
+        });
+        return;
+      }
+
+      const patchRefRes = await fetchWithTimeout(
+        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/refs/heads/${encodeURIComponent(branch)}`,
+        {
+          method: "PATCH",
+          headers: {
+            ...githubHeaders(token),
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            sha: newCommitData.sha,
+            force: false,
+          }),
+        }
+      );
+      if (!patchRefRes.ok) {
+        const patchErr = (await safeParseJson<{ message?: string }>(patchRefRes)) || {};
+        res.status(patchRefRes.status).json({
+          error: patchErr.message || "Failed to update GitHub branch ref.",
+        });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        filesPushed: treeEntries.length,
+        commitUrl:
+          newCommitData.html_url ||
+          `https://github.com/${owner}/${repo}/commit/${newCommitData.sha}`,
+      });
+    } catch (err: unknown) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Failed to push multi-file project.",
+      });
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Live Hosted App Serving & Real SQLite API Routes (/hosted/:slug/...)
+  // ---------------------------------------------------------------------------
+
+  app.get("/hosted/:slug", (req, res) => {
+    const slug = String(req.params.slug || "").trim().toLowerCase();
+    if (!isValidSlug(slug)) {
+      res.status(404).send("Not found");
+      return;
+    }
+    if (!req.path.endsWith("/")) {
+      const qsIndex = req.originalUrl.indexOf("?");
+      const qs = qsIndex >= 0 ? req.originalUrl.slice(qsIndex) : "";
+      res.redirect(301, `/hosted/${slug}/${qs}`);
+      return;
+    }
+    const indexPath = path.join(getProjectDir(slug), "dist", "index.html");
+    if (!fs.existsSync(indexPath)) {
+      res.status(404).send("Hosted app not found or not compiled.");
+      return;
+    }
+    res.type("text/html").sendFile(indexPath);
+  });
+
+  app.get("/hosted/:slug/api/health", (req, res) => {
+    const slug = String(req.params.slug || "").trim().toLowerCase();
+    if (!isValidSlug(slug) || !readProjectManifest(slug)) {
+      res.status(404).json({ error: "Hosted app not found." });
+      return;
+    }
+    res.json({ ok: true, slug, database: "sqlite", engine: "node:sqlite" });
+  });
+
+  app.get("/hosted/:slug/api/db/inspect", (req, res) => {
+    const slug = String(req.params.slug || "").trim().toLowerCase();
+    const manifest = readProjectManifest(slug);
+    if (!isValidSlug(slug) || !manifest) {
+      res.status(404).json({ error: "Hosted app not found." });
+      return;
+    }
+    const records = queryProjectRecords(slug);
+    const transactions = queryProjectTransactions(slug);
+    res.json({
+      slug,
+      primaryTable: manifest.primaryTable,
+      tables: ["records", "transactions"],
+      records,
+      transactions,
+    });
+  });
+
+  app.get("/hosted/:slug/api/records", (req, res) => {
+    const slug = String(req.params.slug || "").trim().toLowerCase();
+    if (!isValidSlug(slug) || !readProjectManifest(slug)) {
+      res.status(404).json({ error: "Hosted app not found." });
+      return;
+    }
+    const table = typeof req.query.table === "string" ? req.query.table.trim() : undefined;
+    res.json({ records: queryProjectRecords(slug, table || undefined) });
+  });
+
+  app.post("/hosted/:slug/api/records", (req, res) => {
+    const slug = String(req.params.slug || "").trim().toLowerCase();
+    const manifest = readProjectManifest(slug);
+    if (!isValidSlug(slug) || !manifest) {
+      res.status(404).json({ error: "Hosted app not found." });
+      return;
+    }
+    const body = (req.body || {}) as {
+      table_name?: string;
+      title?: string;
+      payload?: Record<string, unknown>;
+    };
+    const title = (body.title || "").trim();
+    if (!title) {
+      res.status(400).json({ error: "Title is required." });
+      return;
+    }
+    const id = insertProjectRecord(
+      slug,
+      (body.table_name || manifest.primaryTable || "posts").trim(),
+      title,
+      body.payload && typeof body.payload === "object" ? body.payload : {}
+    );
+    res.status(201).json({ ok: true, id });
+  });
+
+  app.delete("/hosted/:slug/api/records/:id", (req, res) => {
+    const slug = String(req.params.slug || "").trim().toLowerCase();
+    if (!isValidSlug(slug) || !readProjectManifest(slug)) {
+      res.status(404).json({ error: "Hosted app not found." });
+      return;
+    }
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: "Invalid record id." });
+      return;
+    }
+    deleteProjectRecord(slug, id);
+    res.json({ ok: true });
+  });
+
+  app.get("/hosted/:slug/api/transactions", (req, res) => {
+    const slug = String(req.params.slug || "").trim().toLowerCase();
+    if (!isValidSlug(slug) || !readProjectManifest(slug)) {
+      res.status(404).json({ error: "Hosted app not found." });
+      return;
+    }
+    res.json({ transactions: queryProjectTransactions(slug) });
+  });
+
+  app.post("/hosted/:slug/api/transactions", (req, res) => {
+    const slug = String(req.params.slug || "").trim().toLowerCase();
+    if (!isValidSlug(slug) || !readProjectManifest(slug)) {
+      res.status(404).json({ error: "Hosted app not found." });
+      return;
+    }
+    const body = (req.body || {}) as { title?: string; rail?: string; amount?: number };
+    const id = insertProjectTransaction(
+      slug,
+      body.title || "Opay Payment",
+      body.rail || "Opay",
+      Number(body.amount) || 2500
+    );
+    res.status(201).json({ ok: true, id });
+  });
+
+  app.get("/hosted/:slug/main.js", (req, res) => {
+    const slug = String(req.params.slug || "").trim().toLowerCase();
+    if (!isValidSlug(slug)) {
+      res.status(404).send("// Not found");
+      return;
+    }
+    const jsPath = path.join(getProjectDir(slug), "dist", "main.js");
+    if (!fs.existsSync(jsPath)) {
+      res.status(404).send("// Bundle not compiled yet");
+      return;
+    }
+    res.type("application/javascript").sendFile(jsPath);
+  });
+
+  app.get("/hosted/:slug/main.css", (req, res) => {
+    const slug = String(req.params.slug || "").trim().toLowerCase();
+    if (!isValidSlug(slug)) {
+      res.status(404).send("/* Not found */");
+      return;
+    }
+    const cssPath = path.join(getProjectDir(slug), "dist", "main.css");
+    if (!fs.existsSync(cssPath)) {
+      res.type("text/css").send("");
+      return;
+    }
+    res.type("text/css").sendFile(cssPath);
+  });
+
+  app.get("/hosted/:slug/{*splat}", (req, res) => {
+    const slug = String(req.params.slug || "").trim().toLowerCase();
+    if (!isValidSlug(slug)) {
+      res.status(404).send("Hosted app not found.");
+      return;
+    }
+    const indexPath = path.join(getProjectDir(slug), "dist", "index.html");
+    if (!fs.existsSync(indexPath)) {
+      res.status(404).send("Hosted app not found or not compiled.");
+      return;
+    }
+    res.type("text/html").sendFile(indexPath);
+  });
+
+  // ---------------------------------------------------------------------------
+  // Read-Only Source Code Export & Inspector Routes (No secrets exposed)
+  // ---------------------------------------------------------------------------
+
+  const EXPORT_SKIP_DIRS = new Set([
+    "node_modules",
+    "dist",
+    "build",
+    ".git",
+    ".dagbo-hosted",
+    "coverage",
+    ".vite",
+    ".next",
+  ]);
+
+  function collectExportFiles(dirPath: string, relBase = ""): string[] {
+    if (!fs.existsSync(dirPath)) return [];
+    const entries = fs.readdirSync(dirPath, { withFileTypes: true });
+    const out: string[] = [];
+    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (entry.isDirectory()) {
+        if (EXPORT_SKIP_DIRS.has(entry.name)) continue;
+        const subRel = relBase ? `${relBase}/${entry.name}` : entry.name;
+        out.push(...collectExportFiles(path.join(dirPath, entry.name), subRel));
+      } else if (entry.isFile()) {
+        // Never expose secret .env files or generated logs/zips
+        if (
+          (entry.name.startsWith(".env") && entry.name !== ".env.example") ||
+          entry.name.endsWith(".log") ||
+          entry.name.endsWith(".zip") ||
+          entry.name === ".DS_Store"
+        ) {
+          continue;
+        }
+        const fileRel = relBase ? `${relBase}/${entry.name}` : entry.name;
+        out.push(fileRel);
+      }
+    }
+    return out;
+  }
+
+  function crc32(buf: Buffer): number {
+    let crc = 0xffffffff;
+    for (let i = 0; i < buf.length; i++) {
+      crc ^= buf[i];
+      for (let j = 0; j < 8; j++) {
+        crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+      }
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function buildZipBuffer(entries: Array<{ name: string; data: Buffer }>): Buffer {
+    const localParts: Buffer[] = [];
+    const centralParts: Buffer[] = [];
+    let offset = 0;
+
+    for (const entry of entries) {
+      const nameBuf = Buffer.from(entry.name, "utf8");
+      const raw = entry.data;
+      const compressed = zlib.deflateRawSync(raw);
+      const crc = crc32(raw);
+
+      const localHeader = Buffer.alloc(30);
+      localHeader.writeUInt32LE(0x04034b50, 0);
+      localHeader.writeUInt16LE(20, 4);
+      localHeader.writeUInt16LE(0x0800, 6); // UTF-8
+      localHeader.writeUInt16LE(8, 8); // deflate
+      localHeader.writeUInt16LE(0, 10);
+      localHeader.writeUInt16LE(0, 12);
+      localHeader.writeUInt32LE(crc, 14);
+      localHeader.writeUInt32LE(compressed.length, 18);
+      localHeader.writeUInt32LE(raw.length, 22);
+      localHeader.writeUInt16LE(nameBuf.length, 26);
+      localHeader.writeUInt16LE(0, 28);
+
+      localParts.push(localHeader, nameBuf, compressed);
+
+      const centralHeader = Buffer.alloc(46);
+      centralHeader.writeUInt32LE(0x02014b50, 0);
+      centralHeader.writeUInt16LE(20, 4);
+      centralHeader.writeUInt16LE(20, 6);
+      centralHeader.writeUInt16LE(0x0800, 8); // UTF-8
+      centralHeader.writeUInt16LE(8, 10); // deflate
+      centralHeader.writeUInt16LE(0, 12);
+      centralHeader.writeUInt16LE(0, 14);
+      centralHeader.writeUInt32LE(crc, 16);
+      centralHeader.writeUInt32LE(compressed.length, 20);
+      centralHeader.writeUInt32LE(raw.length, 24);
+      centralHeader.writeUInt16LE(nameBuf.length, 28);
+      centralHeader.writeUInt16LE(0, 30);
+      centralHeader.writeUInt16LE(0, 32);
+      centralHeader.writeUInt16LE(0, 34);
+      centralHeader.writeUInt16LE(0, 36);
+      centralHeader.writeUInt32LE(0, 38);
+      centralHeader.writeUInt32LE(offset, 42);
+
+      centralParts.push(centralHeader, nameBuf);
+      offset += localHeader.length + nameBuf.length + compressed.length;
+    }
+
+    const centralDir = Buffer.concat(centralParts);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(0, 4);
+    eocd.writeUInt16LE(0, 6);
+    eocd.writeUInt16LE(entries.length, 8);
+    eocd.writeUInt16LE(entries.length, 10);
+    eocd.writeUInt32LE(centralDir.length, 12);
+    eocd.writeUInt32LE(offset, 16);
+    eocd.writeUInt16LE(0, 20);
+
+    return Buffer.concat([...localParts, centralDir, eocd]);
+  }
+
+  function escapeExportHtml(str: string): string {
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  const sendSourceZip = (_req: express.Request, res: express.Response) => {
+    const files = collectExportFiles(__dirname);
+    const zipEntries = files.map((relPath) => ({
+      name: `dagbo-super-ai/${relPath}`,
+      data: fs.readFileSync(path.join(__dirname, relPath)),
+    }));
+    const zipBuffer = buildZipBuffer(zipEntries);
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Disposition", 'attachment; filename="dagbo-super-ai-source.zip"');
+    res.send(zipBuffer);
+  };
+
+  app.get("/export/source.zip", sendSourceZip);
+  app.get("/api/export-zip", sendSourceZip);
+
+  app.get("/export/file", (req, res) => {
+    const rel = String(req.query.path || "").trim();    const allowed = new Set(collectExportFiles(__dirname));
+    if (!rel || !allowed.has(rel)) {
+      res.status(404).send("File not found or restricted.");
+      return;
+    }
+    const content = fs.readFileSync(path.join(__dirname, rel), "utf8");
+    res.type("text/plain; charset=utf-8").send(content);
+  });
+
+  app.get("/export", (req, res) => {
+    const files = collectExportFiles(__dirname);
+    const requestedFile = String(req.query.file || "package.json").trim();
+    const selectedFile = files.includes(requestedFile) ? requestedFile : files[0] || "";
+    const content = selectedFile
+      ? fs.readFileSync(path.join(__dirname, selectedFile), "utf8")
+      : "";
+
+    const listItems = files
+      .map((f) => {
+        const active = f === selectedFile;
+        return `<li><a href="/export?file=${encodeURIComponent(f)}" style="display:block;padding:6px 10px;border-radius:6px;text-decoration:none;font-family:monospace;font-size:12px;color:${
+          active ? "#041008" : "#cbd5e1"
+        };background:${active ? "#00FF88" : "transparent"};font-weight:${
+          active ? "700" : "400"
+        };">${escapeExportHtml(f)}</a></li>`;
+      })
+      .join("");
+
+    res.type("text/html").send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DAGBO SUPER AI — Read-Only Source Code Inspector</title>
+</head>
+<body style="margin:0;background:#090B0C;color:#F1F5F4;font-family:system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;height:100vh;">
+  <header style="padding:12px 20px;border-bottom:1px solid rgba(255,255,255,0.1);display:flex;justify-content:space-between;align-items:center;background:#111518;">
+    <div>
+      <strong style="color:#00FF88;">DAGBO SUPER AI</strong>
+      <span style="color:#94a3b8;font-size:13px;margin-left:8px;">Read-Only Source Code Explorer (${files.length} files)</span>
+    </div>
+    <a href="/export/source.zip" style="background:#00FF88;color:#041008;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:700;font-size:13px;">Download Complete Source ZIP</a>
+  </header>
+  <div style="display:flex;flex:1;overflow:hidden;">
+    <aside style="width:280px;border-right:1px solid rgba(255,255,255,0.1);overflow-y:auto;padding:12px;background:#0d1012;">
+      <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:2px;">${listItems}</ul>
+    </aside>
+    <main style="flex:1;overflow:auto;padding:20px;background:#090B0C;">
+      <div style="font-family:monospace;font-size:13px;color:#00FF88;margin-bottom:12px;">${escapeExportHtml(selectedFile)}</div>
+      <pre style="margin:0;font-family:monospace;font-size:13px;line-height:1.5;color:#e2e8f0;white-space:pre-wrap;word-break:break-word;">${escapeExportHtml(content)}</pre>
+    </main>
+  </div>
+</body>
+</html>`);
+  });
+
+  const isProd = process.env.NODE_ENV === "production";
+  if (!isProd) {
+    const { createServer: createViteServer } = await import("vite");
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: "spa",
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.resolve(__dirname, "dist");
+    if (fs.existsSync(distPath)) {
+      app.use(express.static(distPath));
+      app.get("/{*splat}", (_req, res) => {
+        res.sendFile(path.join(distPath, "index.html"));
+      });
+    }
+  }
+
+  app.use(
+    (
+      err: unknown,
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      if (res.headersSent) return;
+      const status =
+        typeof err === "object" &&
+        err !== null &&
+        "status" in err &&
+        typeof (err as { status: unknown }).status === "number"
+          ? (err as { status: number }).status
+          : 500;
+      const message =
+        status === 413
+          ? "Uploaded payload is too large. Use a smaller image or file."
+          : err instanceof SyntaxError
+          ? "Invalid JSON request body."
+          : err instanceof Error && err.message
+          ? err.message
+          : "Unexpected server error.";
+      res.status(status >= 400 && status < 600 ? status : 500).json({ error: message });
+    }
+  );
+
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`DAGBO MANUS ENGINE server listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled promise rejection:", reason);
+});
+
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught exception:", err);
+});
+
+startServer().catch((error) => {
+  console.error("Failed to start server:", error);
+  process.exit(1);
+});
