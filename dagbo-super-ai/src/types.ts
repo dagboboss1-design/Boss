@@ -62,6 +62,9 @@ export interface DbRecordRow {
   created_at: string;
 }
 
+export type AppRecord = DbRecordRow;
+export type LangMode = "en" | "pcm";
+
 export interface DbTransactionRow {
   id: number;
   title: string;
