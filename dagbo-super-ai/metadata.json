@@ -1,0 +1,6 @@
+{
+  "name": "DAGBO MANUS ENGINE",
+  "description": "Autonomous app builder with CopyCoder screenshot cloning, 11-skill build pipeline, live interactive preview, and Strong Code library.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
